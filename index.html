@@ -1,0 +1,3591 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CAPSTONE QUEST 3D: Simulasi & Evaluasi Capstone Project</title>
+    <!-- Tailwind CSS untuk antarmuka HUD modern & responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+        }
+        .glass-card-light {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
+            50% { transform: scale(1.03); box-shadow: 0 0 20px 4px rgba(59, 130, 246, 0.35); }
+        }
+        .btn-pulse {
+            animation: pulseGlow 2.4s infinite ease-in-out;
+        }
+        @keyframes floatUpFade {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+            20% { opacity: 1; transform: translate(-50%, -10px) scale(1.05); }
+            100% { opacity: 0; transform: translate(-50%, -46px) scale(1); }
+        }
+        .toast-popup {
+            animation: floatUpFade 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+        .dpad-btn {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(6px);
+            transition: transform 0.08s ease, background-color 0.08s ease;
+        }
+        .dpad-btn:active, .dpad-btn.active {
+            background: rgba(59, 130, 246, 0.85);
+            transform: scale(0.92);
+            border-color: #93c5fd;
+        }
+    </style>
+</head>
+<body class="relative text-slate-100">
+
+    <!-- Canvas Utama Three.js -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Kontainer Notifikasi Floating (Feedback Instan) -->
+    <div id="toast-container" class="fixed inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+    <!-- HUD ATAS (Tampil saat bermain) -->
+    <header id="hud-top" class="hidden fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            <!-- Baris Identitas Mahasiswa & Paket Studi Kasus Aktif -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+                <div class="glass-panel rounded-2xl px-3.5 py-1.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-600/90 text-white font-mono-tech font-bold" id="hud-student-nim">NIM: -</span>
+                    <span class="font-bold text-white truncate max-w-[160px] sm:max-w-[240px]" id="hud-student-name">Mahasiswa</span>
+                    <span class="text-slate-400 hidden sm:inline">|</span>
+                    <span class="text-cyan-300 font-semibold truncate max-w-[240px] sm:max-w-[380px]" id="hud-package-label">Paket 1: Sistem Informasi Akademik</span>
+                </div>
+                <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2 text-xs">
+                    <span class="text-slate-400">Evaluasi Studi Kasus:</span>
+                    <span id="hud-quiz-score" class="font-mono-tech font-extrabold text-emerald-400">0 / 5 Benar</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
+                <!-- Kartu Fase & Progres Misi -->
+                <div class="glass-panel rounded-2xl px-4 py-2.5 flex-1 max-w-2xl pointer-events-auto">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span id="hud-phase-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-600 text-white">
+                                Fase 1/5
+                            </span>
+                            <h2 id="hud-phase-title" class="text-sm sm:text-base font-extrabold text-white truncate">
+                                Analisis Kebutuhan (Requirements)
+                            </h2>
+                        </div>
+                        <span id="hud-obj-counter" class="font-mono-tech text-xs sm:text-sm font-bold text-cyan-300 bg-slate-800/80 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">
+                            0 / 4
+                        </span>
+                    </div>
+                    <p id="hud-phase-desc" class="text-xs text-slate-300 mb-2 truncate">
+                        Kumpulkan 4 Data Kebutuhan di Stakeholder Lounge!
+                    </p>
+                    <!-- Progress Bar Fase -->
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Panel Statistik: Stamina/Integritas, Skor, Buff, Timer & Audio -->
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 pointer-events-auto">
+                    <!-- Status Buff Aktif -->
+                    <div id="hud-buffs" class="hidden glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 text-xs font-bold">
+                        <span id="buff-speed" class="hidden text-emerald-300 flex items-center gap-1">☕ Fokus Cepat</span>
+                        <span id="buff-shield" class="hidden text-cyan-300 flex items-center gap-1">🛡️ Unit Test Shield</span>
+                    </div>
+
+                    <!-- Integritas Sistem (Hearts) -->
+                    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-1.5" title="Integritas & Stamina Tim">
+                        <span class="text-[11px] font-semibold text-slate-400 uppercase hidden sm:inline mr-1">Integritas</span>
+                        <div id="hud-hearts" class="flex items-center gap-1 text-base sm:text-lg">
+                            <span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
+                        </div>
+                    </div>
+
+                    <!-- Skor -->
+                    <div class="glass-panel rounded-2xl px-3.5 py-2 text-center min-w-[84px]">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Skor</div>
+                        <div id="hud-score" class="font-mono-tech text-sm sm:text-base font-extrabold text-amber-400">0</div>
+                    </div>
+
+                    <!-- Timer Hitung Mundur -->
+                    <div class="glass-panel rounded-2xl px-3.5 py-2 text-center min-w-[84px]">
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Deadline</div>
+                        <div id="hud-timer" class="font-mono-tech text-sm sm:text-base font-extrabold text-white">03:00</div>
+                    </div>
+
+                    <!-- Tombol Reset Posisi & Mute -->
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-reset-pos" title="Reset Posisi Karakter (Tombol R)" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2.5 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                            <span>🔄</span>
+                            <span class="hidden md:inline">Reset (R)</span>
+                        </button>
+                        <button id="btn-mute" title="Suara Aktif / Bisu" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2.5 text-base cursor-pointer">
+                            🔊
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- KONTROL VIRTUAL LAYAR SENTUH / MOUSE (Bawah) -->
+    <div id="touch-controls" class="hidden fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none">
+        <!-- D-Pad Kiri -->
+        <div class="relative w-36 h-36 sm:w-40 sm:h-40 pointer-events-auto opacity-85 hover:opacity-100 transition-opacity">
+            <button id="btn-up" aria-label="Maju" class="dpad-btn absolute top-0 left-1/2 -translate-x-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▲</button>
+            <button id="btn-down" aria-label="Mundur" class="dpad-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▼</button>
+            <button id="btn-left" aria-label="Kiri" class="dpad-btn absolute left-0 top-1/2 -translate-y-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">◀</button>
+            <button id="btn-right" aria-label="Kanan" class="dpad-btn absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▶</button>
+        </div>
+
+        <!-- Tombol Lompat Kanan -->
+        <div class="pointer-events-auto opacity-85 hover:opacity-100 transition-opacity">
+            <button id="btn-jump" aria-label="Lompat" class="dpad-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center text-white font-extrabold shadow-xl border-2 border-cyan-300/50">
+                <span class="text-xl sm:text-2xl leading-none">⬆️</span>
+                <span class="text-[10px] sm:text-xs uppercase tracking-wider mt-0.5">Lompat</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- LAYAR MULAI & FORMULIR WAJIB IDENTITAS MAHASISWA -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md overflow-y-auto">
+        <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-blue-100 text-blue-700">
+                        Evaluasi 3D Capstone Project
+                    </span>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
+                        10 Paket Studi Kasus
+                    </span>
+                </div>
+                <button type="button" id="btn-open-history-start" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shadow transition cursor-pointer">
+                    <span>📊 Riwayat & Rekap Nilai</span>
+                    <span id="history-count-badge" class="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-900 font-mono-tech text-[11px] font-extrabold">0</span>
+                </button>
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-1.5">
+                CAPSTONE QUEST 3D
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                Simulasi & Evaluasi Project-Based Learning. Lengkapi <strong>Identitas Mahasiswa</strong> di bawah untuk mendapatkan <strong>Paket Studi Kasus</strong> unik Anda dan selesaikan 5 fase pengembangan proyek!
+            </p>
+
+            <!-- Formulir Wajib Identitas Mahasiswa -->
+            <form id="student-registration-form" class="bg-slate-100/95 rounded-2xl p-4 mb-4 border border-slate-200/90 space-y-3" novalidate>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                        🎓 Registrasi Wajib Peserta Capstone
+                    </h2>
+                    <button type="button" id="btn-toggle-nim-info" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
+                        <span>ℹ️ Info Sistem Paket NIM</span>
+                    </button>
+                </div>
+
+                <!-- Box Info Penjelasan Pengacakan Deterministik NIM -->
+                <div id="nim-info-box" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
+                    <strong>Bagaimana Paket Soal Ditentukan?</strong> Sistem menggunakan fungsi <em>hash deterministik</em> (FNV-1a) dari <strong>NIM</strong> Anda untuk menetapkan 1 dari <strong>10 Paket Studi Kasus Capstone Project</strong> (total 50 soal unik). Setiap mahasiswa dengan NIM berbeda akan mendapatkan variasi studi kasus yang berbeda secara adil dan konsisten.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-nim" class="block text-xs font-bold text-slate-700 mb-1">
+                            NIM (Nomor Induk Mahasiswa) <span class="text-rose-600">*</span>
+                        </label>
+                        <input type="text" id="input-nim" autocomplete="off" placeholder="Contoh: 20230801045" class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-blue-600 focus:outline-none font-mono-tech text-sm font-bold text-slate-900 transition" />
+                        <p id="error-nim" class="hidden text-[11px] font-semibold text-rose-600 mt-1">NIM wajib diisi minimal 5 karakter (tanpa spasi saja).</p>
+                    </div>
+
+                    <div>
+                        <label for="input-nama" class="block text-xs font-bold text-slate-700 mb-1">
+                            Nama Lengkap Mahasiswa <span class="text-rose-600">*</span>
+                        </label>
+                        <input type="text" id="input-nama" autocomplete="off" placeholder="Contoh: Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-semibold text-slate-900 transition" />
+                        <p id="error-nama" class="hidden text-[11px] font-semibold text-rose-600 mt-1">Nama lengkap wajib diisi minimal 3 karakter.</p>
+                    </div>
+                </div>
+
+                <!-- Preview Paket Soal Otomatis Berdasarkan NIM -->
+                <div class="bg-white rounded-xl p-3 border border-indigo-200 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Paket Studi Kasus Terdeteksi:</div>
+                        <div id="preview-package-title" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5">
+                            Masukkan NIM Anda untuk melihat paket studi kasus...
+                        </div>
+                    </div>
+                    <span id="preview-package-badge" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-700 font-mono-tech text-xs font-extrabold">
+                        Paket #?
+                    </span>
+                </div>
+            </form>
+
+            <!-- Panel Integrasi Target Google Spreadsheet -->
+            <div class="bg-emerald-50/90 rounded-2xl p-3.5 mb-4 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="text-left">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-emerald-900">📗 Target Penyimpanan: Google Spreadsheet</span>
+                        <span id="gsheet-status-pill-start" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">
+                            Mode Siap Sinkron
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-emerald-800 mt-0.5">
+                        ID Sheet: <span class="font-mono-tech font-bold">1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o</span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                        🔗 Buka Sheet
+                    </a>
+                    <button type="button" id="btn-open-gsheet-setup-start" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold text-xs transition cursor-pointer">
+                        ⚙️ Setup Auto-Kirim
+                    </button>
+                </div>
+            </div>
+
+            <!-- Alur 5 Fase Ringkas -->
+            <div class="grid grid-cols-5 gap-1.5 mb-4 text-[11px] text-center">
+                <div class="bg-blue-50 p-2 rounded-xl border border-blue-200">
+                    <div class="font-extrabold text-blue-700">1. Analisis</div>
+                    <div class="text-slate-500">4 Data + Soal</div>
+                </div>
+                <div class="bg-purple-50 p-2 rounded-xl border border-purple-200">
+                    <div class="font-extrabold text-purple-700">2. Desain</div>
+                    <div class="text-slate-500">4 Cube + Soal</div>
+                </div>
+                <div class="bg-amber-50 p-2 rounded-xl border border-amber-200">
+                    <div class="font-extrabold text-amber-700">3. Coding</div>
+                    <div class="text-slate-500">5 Kode + Soal</div>
+                </div>
+                <div class="bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+                    <div class="font-extrabold text-emerald-700">4. QA Test</div>
+                    <div class="text-slate-500">3 QA + Soal</div>
+                </div>
+                <div class="bg-cyan-50 p-2 rounded-xl border border-cyan-200">
+                    <div class="font-extrabold text-cyan-700">5. Expo</div>
+                    <div class="text-slate-500">Podium + Soal</div>
+                </div>
+            </div>
+
+            <button type="button" id="btn-start-game" class="btn-pulse w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-extrabold text-base sm:text-lg shadow-xl transition cursor-pointer">
+                🚀 Mulai Simulasi & Evaluasi Capstone
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL STUDI KASUS & SOAL EVALUASI CAPSTONE (Muncul di Tiap Fase 1-5) -->
+    <div id="decision-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+        <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto transform transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span id="quiz-phase-pill" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-100 text-indigo-800">
+                        Fase 1: Analisis Kebutuhan
+                    </span>
+                    <span id="quiz-package-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
+                        Paket #1
+                    </span>
+                </div>
+                <span class="text-xs font-semibold text-slate-500 bg-amber-100/80 text-amber-800 px-2.5 py-0.5 rounded-full">⏸️ Timer Dijeda</span>
+            </div>
+
+            <h2 id="quiz-case-title" class="text-base sm:text-lg font-extrabold text-indigo-900 mb-1.5">
+                Studi Kasus: Sistem Informasi Akademik & KRS Terpadu
+            </h2>
+            <p id="quiz-question-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed mb-4 bg-slate-100 p-4 rounded-2xl border border-slate-200">
+                Pertanyaan studi kasus akan tampil di sini...
+            </p>
+
+            <!-- 4 Pilihan Jawaban (A, B, C, D) -->
+            <div id="quiz-options-container" class="space-y-2.5 mb-4">
+                <!-- Diisi secara dinamis melalui JavaScript -->
+            </div>
+
+            <!-- Kotak Umpan Balik Langsung Setelah Menjawab -->
+            <div id="quiz-feedback-box" class="hidden rounded-2xl p-4 mb-4 border text-sm">
+                <div id="quiz-feedback-header" class="font-extrabold mb-1"></div>
+                <p id="quiz-feedback-explanation" class="text-xs sm:text-sm leading-relaxed"></p>
+            </div>
+
+            <!-- Tombol Lanjutkan Setelah Menjawab -->
+            <button type="button" id="btn-continue-after-quiz" class="hidden w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition cursor-pointer">
+                Lanjutkan ke Fase Berikutnya ➡️
+            </button>
+        </div>
+    </div>
+
+    <!-- LAYAR AKHIR & KARTU HASIL EVALUASI CAPSTONE -->
+    <div id="end-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+        <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto text-center">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span id="end-badge" class="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-700">
+                    🏆 Sidang Capstone Selesai!
+                </span>
+                <span id="end-saved-indicator" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 flex items-center gap-1">
+                    ✅ Tersimpan Otomatis ke Riwayat
+                </span>
+            </div>
+
+            <h2 id="end-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-1">
+                Prototipe Berhasil Dipresentasikan!
+            </h2>
+            <p id="end-subtitle" class="text-xs sm:text-sm text-slate-600 mb-4">
+                Berikut adalah Berita Acara & Rubrik Penilaian Individu Capstone Project Anda.
+            </p>
+
+            <!-- Kartu Identitas & Waktu Tercatat -->
+            <div class="bg-indigo-50/90 rounded-2xl p-4 border border-indigo-200 text-left mb-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div>
+                    <span class="text-slate-500 block">Nama Lengkap & NIM:</span>
+                    <span id="res-student-identity" class="font-extrabold text-slate-900 text-sm">-</span>
+                </div>
+                <div>
+                    <span class="text-slate-500 block">Tanggal & Waktu Tercatat:</span>
+                    <span id="res-timestamp" class="font-mono-tech font-bold text-indigo-700 text-xs sm:text-sm">-</span>
+                </div>
+                <div class="sm:col-span-2 pt-1.5 border-t border-indigo-200/70">
+                    <span class="text-slate-500 block">Paket Studi Kasus Capstone:</span>
+                    <span id="res-package-info" class="font-bold text-slate-800">-</span>
+                </div>
+            </div>
+
+            <!-- Kartu Rubrik Penilaian Capstone Project -->
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-left mb-5">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-3">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                        📋 Rubrik Penilaian Evaluasi Capstone
+                    </span>
+                    <span id="rubric-grade-pill" class="px-3 py-1 rounded-lg text-sm font-extrabold bg-emerald-600 text-white">
+                        Grade: A
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                    <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        <span class="text-slate-600">Skor Total:</span>
+                        <span id="rubric-score" class="font-mono-tech font-extrabold text-slate-900">0 Poin</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        <span class="text-slate-600">Jawaban Studi Kasus:</span>
+                        <span id="rubric-quiz-correct" class="font-mono-tech font-extrabold text-indigo-700">0 / 5 Benar</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        <span class="text-slate-600">Durasi Pengerjaan:</span>
+                        <span id="rubric-duration" class="font-mono-tech font-bold text-blue-700">00:00</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        <span class="text-slate-600">Stabilitas Sistem:</span>
+                        <span id="rubric-quality" class="font-bold text-emerald-600">5/5</span>
+                    </div>
+                    <div class="sm:col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between">
+                        <span class="font-extrabold text-slate-800">Status Kelulusan Rubrik:</span>
+                        <span id="rubric-predicate" class="font-extrabold text-indigo-700">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Status Pengiriman ke Google Spreadsheet -->
+            <div id="end-gsheet-box" class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-200 text-left mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-emerald-950">📗 Sinkronisasi Google Spreadsheet:</span>
+                        <span id="end-gsheet-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">
+                            Menunggu Pengiriman...
+                        </span>
+                    </div>
+                    <a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="text-xs font-extrabold text-emerald-700 hover:text-emerald-900 underline">
+                        Buka Spreadsheet Target ↗
+                    </a>
+                </div>
+                <p id="end-gsheet-helper-text" class="text-[11px] text-emerald-800 mb-2.5 leading-relaxed">
+                    Data hasil evaluasi Anda dapat dikirim otomatis melalui Webhook Apps Script atau disalin langsung sebagai baris tabel untuk ditempel (Ctrl+V) ke Google Spreadsheet.
+                </p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-retry-gsheet-send" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                        ☁️ Kirim ke Spreadsheet
+                    </button>
+                    <button type="button" id="btn-copy-sheet-row" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs transition cursor-pointer">
+                        📋 Salin Baris (Paste ke Sheet)
+                    </button>
+                    <button type="button" id="btn-open-gsheet-setup-end" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer">
+                        ⚙️ Konfigurasi Webhook
+                    </button>
+                </div>
+            </div>
+
+            <!-- Baris Tombol Aksi: Unduh Bukti, Lihat Riwayat & Main Lagi -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+                <button type="button" id="btn-download-txt" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer">
+                    <span>📄 Unduh Bukti (.TXT)</span>
+                </button>
+                <button type="button" id="btn-download-single-csv" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer">
+                    <span>📊 Unduh Bukti (.CSV)</span>
+                </button>
+                <button type="button" id="btn-open-history-end" class="py-2.5 px-3 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-extrabold text-xs flex items-center justify-center gap-1.5 border border-indigo-300 transition cursor-pointer">
+                    <span>🗂️ Rekap Semua Nilai</span>
+                </button>
+            </div>
+
+            <button type="button" id="btn-play-again" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition cursor-pointer">
+                🔁 Mulai Ulang / Ganti Mahasiswa
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL RIWAYAT & REKAP NILAI TERSIMPAN (LocalStorage) -->
+    <div id="history-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md">
+        <div class="glass-card-light text-slate-800 rounded-3xl max-w-5xl w-full p-5 sm:p-7 max-h-[90vh] flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                <div>
+                    <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900">
+                        📊 Riwayat & Rekap Nilai Evaluasi Capstone
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Seluruh hasil pengerjaan mahasiswa tersimpan otomatis di browser beserta tanggal dan waktu (WIB).
+                    </p>
+                </div>
+                <button type="button" id="btn-close-history" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs cursor-pointer">
+                    ✕ Tutup
+                </button>
+            </div>
+
+            <!-- Baris Kontrol Ekspor & Hapus -->
+            <div class="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div class="text-xs font-bold text-slate-600">
+                    Total Data Tersimpan: <span id="history-total-text" class="text-indigo-700 font-mono-tech font-extrabold">0</span> Mahasiswa
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center gap-1.5 shadow transition">
+                        <span>📗 Buka Google Sheet</span>
+                    </a>
+                    <button type="button" id="btn-sync-all-gsheet" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow transition cursor-pointer">
+                        <span>☁️ Kirim Semua ke Sheet</span>
+                    </button>
+                    <button type="button" id="btn-export-all-csv" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow transition cursor-pointer">
+                        <span>📥 Ekspor CSV</span>
+                    </button>
+                    <button type="button" id="btn-clear-history" class="px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
+                        <span>🗑️ Hapus Riwayat</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Rekap Nilai Responsif -->
+            <div class="flex-1 overflow-auto rounded-2xl border border-slate-200 bg-white">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-100 text-slate-700 uppercase font-extrabold sticky top-0 border-b border-slate-200">
+                        <tr>
+                            <th class="py-3 px-3">No</th>
+                            <th class="py-3 px-3">Tanggal & Waktu</th>
+                            <th class="py-3 px-3">NIM</th>
+                            <th class="py-3 px-3">Nama Lengkap</th>
+                            <th class="py-3 px-3">Paket Studi Kasus</th>
+                            <th class="py-3 px-3 text-right">Skor</th>
+                            <th class="py-3 px-3 text-center">Benar</th>
+                            <th class="py-3 px-3 text-center">Durasi</th>
+                            <th class="py-3 px-3 text-center">Grade</th>
+                            <th class="py-3 px-3 text-center">Google Sheet</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-slate-100">
+                        <!-- Diisi secara dinamis -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KONFIGURASI WEBHOOK GOOGLE SPREADSHEET -->
+    <div id="gsheet-setup-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 mb-4">
+                <div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 uppercase">
+                        Integrasi Google Sheets API / Apps Script
+                    </span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                        ⚙️ Konfigurasi Simpan Otomatis ke Google Spreadsheet
+                    </h2>
+                </div>
+                <button type="button" id="btn-close-gsheet-setup" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs cursor-pointer">
+                    ✕ Tutup
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs text-slate-700 leading-relaxed mb-4">
+                <p>
+                    Agar aplikasi web dapat menambahkan baris data mahasiswa secara otomatis ke Google Spreadsheet Anda (<a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">Buka Spreadsheet Target ↗</a>), ikuti 3 langkah singkat berikut:
+                </p>
+                <ol class="list-decimal pl-5 space-y-1.5 font-medium">
+                    <li>Buka Google Spreadsheet tersebut, lalu klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
+                    <li>Salin kode <strong>Apps Script</strong> di bawah ini, tempel ke editor script, lalu klik <strong>Terapkan (Deploy) &rarr; Deployment Baru &rarr; Aplikasi Web (Web App)</strong> dengan akses <em>"Siapa saja (Anyone)"</em>.</li>
+                    <li>Salin <strong>URL Aplikasi Web (<code class="font-mono-tech">https://script.google.com/macros/s/.../exec</code>)</strong> dan tempelkan pada kolom di bawah.</li>
+                </ol>
+            </div>
+
+            <!-- Kode Google Apps Script Siap Salin -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-extrabold text-slate-700">Kode Google Apps Script (<code class="font-mono-tech">Code.gs</code>):</span>
+                    <button type="button" id="btn-copy-apps-script" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer">
+                        📋 Salin Kode Script
+                    </button>
+                </div>
+                <textarea id="apps-script-code-box" readonly rows="7" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono-tech text-[11px] leading-relaxed border border-slate-700 focus:outline-none">function doPost(e) {
+  var ss = SpreadsheetApp.openById("1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o");
+  var sheet = ss.getSheets()[0];
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Tanggal & Waktu (WIB)", "NIM", "Nama Lengkap", "Nomor Paket", "Judul Paket Studi Kasus", "Skor Total", "Jawaban Benar", "Durasi", "Nilai Angka", "Grade", "Status Kelulusan"]);
+  }
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([
+    data.timestamp, data.nim, data.nama, data.paketNo, data.paketJudul,
+    data.skor, data.benar, data.durasi, data.nilaiAngka, data.grade, data.status
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({ status: "success" })).setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+            </div>
+
+            <!-- Form Input URL Webhook Apps Script -->
+            <div class="bg-slate-100 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                <label for="input-gsheet-webhook" class="block text-xs font-extrabold text-slate-800">
+                    URL Web App Google Apps Script (<code class="font-mono-tech">/exec</code>):
+                </label>
+                <input type="url" id="input-gsheet-webhook" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl bg-white border-2 border-slate-300 focus:border-emerald-600 focus:outline-none font-mono-tech text-xs text-slate-900" />
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span id="gsheet-setup-feedback" class="text-xs font-bold text-slate-600">Status: Belum ada URL webhook tersimpan.</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-test-gsheet-webhook" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                            🧪 Uji Kirim Baris Tes
+                        </button>
+                        <button type="button" id="btn-save-gsheet-webhook" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition cursor-pointer">
+                            💾 Simpan URL Webhook
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * CAPSTONE QUEST 3D: Simulasi & Evaluasi Capstone Project
+         * Mesin Game 3D Lengkap dengan Three.js, 10 Paket Studi Kasus (50 Soal),
+         * Hashing NIM Deterministik & Penyimpanan Riwayat LocalStorage + Timestamp
+         * ============================================================================
+         */
+
+        // ----------------------------------------------------------------------------
+        // 1. SYNTHESIZER AUDIO PROSEDURAL (Web Audio API - Tanpa File Eksternal)
+        // ----------------------------------------------------------------------------
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, startTime = 0, vol = 0.18, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime + startTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (slideTo) {
+                        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {
+                    // Abaikan error konteks audio jika diblokir browser
+                }
+            }
+
+            playJump() {
+                this.playTone(240, 'sine', 0.18, 0, 0.15, 520);
+            }
+
+            playCollect() {
+                this.playTone(587.33, 'triangle', 0.12, 0, 0.2);      // D5
+                this.playTone(880.00, 'sine', 0.22, 0.08, 0.22);     // A5
+            }
+
+            playCorrectAnswer() {
+                this.playTone(523.25, 'triangle', 0.12, 0, 0.22);    // C5
+                this.playTone(659.25, 'triangle', 0.12, 0.09, 0.22); // E5
+                this.playTone(783.99, 'triangle', 0.14, 0.18, 0.24); // G5
+                this.playTone(1046.50, 'sine', 0.30, 0.28, 0.25);    // C6
+            }
+
+            playWrongAnswer() {
+                this.playTone(220, 'sawtooth', 0.20, 0, 0.20, 165);
+                this.playTone(165, 'sawtooth', 0.28, 0.16, 0.20, 120);
+            }
+
+            playPowerUp() {
+                this.playTone(440, 'sine', 0.1, 0, 0.18);
+                this.playTone(554.37, 'sine', 0.1, 0.08, 0.18);
+                this.playTone(659.25, 'sine', 0.1, 0.16, 0.18);
+                this.playTone(880, 'triangle', 0.28, 0.24, 0.22);
+            }
+
+            playPhaseComplete() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, idx) => {
+                    this.playTone(n, 'triangle', 0.22, idx * 0.09, 0.22);
+                });
+            }
+
+            playHit() {
+                this.playTone(180, 'sawtooth', 0.25, 0, 0.24, 75);
+                this.playTone(130, 'square', 0.28, 0.05, 0.18, 60);
+            }
+
+            playVictory() {
+                const fanfare = [
+                    { f: 523.25, t: 0.00, d: 0.15 },
+                    { f: 523.25, t: 0.16, d: 0.15 },
+                    { f: 523.25, t: 0.32, d: 0.15 },
+                    { f: 659.25, t: 0.48, d: 0.35 },
+                    { f: 587.33, t: 0.85, d: 0.20 },
+                    { f: 659.25, t: 1.07, d: 0.20 },
+                    { f: 783.99, t: 1.30, d: 0.55 }
+                ];
+                fanfare.forEach(n => this.playTone(n.f, 'triangle', n.d, n.t, 0.25));
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // ----------------------------------------------------------------------------
+        // 2. DATA KONFIGURASI 5 FASE ARENA & 10 PAKET STUDI KASUS (50 SOAL UNIK)
+        // ----------------------------------------------------------------------------
+        const CAPSTONE_PHASES = [
+            {
+                id: 1,
+                badge: 'Fase 1/5',
+                badgeColor: 'bg-blue-600',
+                title: 'Analisis Kebutuhan (Requirements)',
+                desc: 'Kumpulkan 4 Data Kebutuhan biru di Stakeholder Lounge (Barat Daya).',
+                target: 4,
+                zonePos: { x: -22, z: 18 },
+                beaconHex: 0x3b82f6,
+                itemType: 'requirement',
+                items: [
+                    { x: -16, y: 1.1, z: 13 },
+                    { x: -28, y: 1.1, z: 14 },
+                    { x: -26, y: 1.1, z: 24 },
+                    { x: -16, y: 2.5, z: 23 }
+                ]
+            },
+            {
+                id: 2,
+                badge: 'Fase 2/5',
+                badgeColor: 'bg-purple-600',
+                title: 'Desain Sistem & UML (Architecture)',
+                desc: 'Naiki platform/ramp & kumpulkan 4 Kubus Blueprint ungu di Architecture Studio.',
+                target: 4,
+                zonePos: { x: -22, z: -18 },
+                beaconHex: 0xa855f7,
+                itemType: 'blueprint',
+                items: [
+                    { x: -15, y: 1.1, z: -13 },
+                    { x: -22, y: 2.6, z: -18 },
+                    { x: -28, y: 3.9, z: -23 },
+                    { x: -16, y: 2.6, z: -24 }
+                ]
+            },
+            {
+                id: 3,
+                badge: 'Fase 3/5',
+                badgeColor: 'bg-amber-600',
+                title: 'Pengembangan & Kode (Sprint)',
+                desc: 'Kumpulkan 5 Modul Kode emas di Dev Zone sambil menghindari Drone Bug merah!',
+                target: 5,
+                zonePos: { x: 22, z: -18 },
+                beaconHex: 0xf59e0b,
+                itemType: 'code',
+                items: [
+                    { x: 14, y: 1.1, z: -12 },
+                    { x: 28, y: 1.1, z: -12 },
+                    { x: 22, y: 1.1, z: -19 },
+                    { x: 15, y: 1.1, z: -26 },
+                    { x: 29, y: 2.6, z: -25 }
+                ]
+            },
+            {
+                id: 4,
+                badge: 'Fase 4/5',
+                badgeColor: 'bg-emerald-600',
+                title: 'Pengujian & QA (Quality Assurance)',
+                desc: 'Kumpulkan 3 Perisai QA hijau zamrud di Testing Lab (Tenggara).',
+                target: 3,
+                zonePos: { x: 22, z: 18 },
+                beaconHex: 0x10b981,
+                itemType: 'qa',
+                items: [
+                    { x: 15, y: 1.1, z: 14 },
+                    { x: 28, y: 1.1, z: 16 },
+                    { x: 21, y: 2.6, z: 25 }
+                ]
+            },
+            {
+                id: 5,
+                badge: 'Fase 5/5',
+                badgeColor: 'bg-cyan-600',
+                title: 'Deployment & Sidang Expo',
+                desc: 'Menuju podium utama di Utara untuk sidang evaluasi akhir Capstone!',
+                target: 1,
+                zonePos: { x: 0, z: -31 },
+                beaconHex: 0x06b6d4,
+                itemType: 'expo',
+                items: [
+                    { x: 0, y: 2.8, z: -31 }
+                ]
+            }
+        ];
+
+        // 10 Paket Studi Kasus Capstone Project × 5 Fase = 50 Soal Unik
+        const CAPSTONE_CASE_PACKAGES = [
+            {
+                id: 1,
+                title: 'Sistem Informasi Akademik & KRS Terpadu (Cloud & Web)',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Saat pembukaan periode pengisian KRS serentak oleh 12.000 mahasiswa, server sering mengalami timeout. Kebutuhan non-fungsional (NFR) utama yang harus diprioritaskan dalam dokumen SRS adalah...',
+                        options: [
+                            'Skalabilitas horizontal (auto-scaling) dan konkurensi tinggi dengan response time < 2 detik',
+                            'Penggunaan tema warna gelap (dark mode) pada halaman profil mahasiswa',
+                            'Kemampuan mencetak kartu ujian dalam format gambar BMP resolusi tinggi',
+                            'Penyimpanan seluruh log aktivitas pengguna di dalam cookie browser lokal'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Lonjakan akses serentak (high concurrency) saat KRS memerlukan NFR skalabilitas horizontal dan batas waktu respons (latency) yang terukur.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Dalam perancangan basis data relasional KRS, hubungan antara tabel Mahasiswa dan tabel Kelas_MataKuliah bersifat Many-to-Many (N:M). Bagaimana pemodelan ERD yang tepat?',
+                        options: [
+                            'Menyimpan daftar ID kelas dalam satu kolom string dipisahkan koma pada tabel Mahasiswa',
+                            'Membuat tabel asosiatif (junction table) Detail_KRS yang memiliki Foreign Key nim dan id_kelas',
+                            'Menggabungkan seluruh atribut Mahasiswa dan Mata Kuliah ke dalam satu tabel tunggal',
+                            'Menghapus Primary Key pada kedua tabel agar relasi lebih fleksibel'
+                        ],
+                        correctIndex: 1,
+                        explanation: 'Relasi Many-to-Many wajib dinormalisasi menjadi dua relasi One-to-Many menggunakan tabel penghubung (junction table) seperti Detail_KRS.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Dua mahasiswa mengambil kursi terakhir yang tersisa (kuota = 1) pada mata kuliah pilihan di milidetik yang sama. Mekanisme kode backend untuk mencegah race condition adalah...',
+                        options: [
+                            'Menggunakan database transaction dengan pessimistic/optimistic locking saat pengecekan & pengurangan kuota',
+                            'Menunda eksekusi query SELECT menggunakan fungsi sleep(5) di sisi frontend',
+                            'Menyimpan sisa kuota hanya di variabel global JavaScript pada browser pengguna',
+                            'Menjalankan query INSERT tanpa memeriksa nilai kuota terlebih dahulu'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Database transaction dengan locking (seperti SELECT ... FOR UPDATE) menjamin atomisitas sehingga kuota kelas tidak pernah minus.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Untuk memverifikasi bahwa sistem KRS tetap stabil saat diakses 5.000 pengguna secara bersamaan sebelum rilis produksi, jenis pengujian yang paling tepat dilakukan adalah...',
+                        options: [
+                            'Load Testing dan Stress Testing menggunakan JMeter atau k6',
+                            'Usability Testing hanya dengan 1 orang dosen pembimbing',
+                            'Static Code Analysis tanpa menjalankan aplikasi',
+                            'Alpha Testing pada lingkungan offline tanpa koneksi basis data'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Load & Stress Testing mengukur kapasitas throughput, waktu respons, dan titik jenuh server di bawah beban pengguna konkuren tinggi.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Saat demonstrasi sidang Expo, penguji menanyakan strategi pembaruan fitur tanpa menghentikan layanan akademik yang sedang berjalan (zero-downtime deployment). Strategi terbaik adalah...',
+                        options: [
+                            'Blue-Green Deployment atau Rolling Update dengan Load Balancer',
+                            'Mematikan server produksi selama 6 jam setiap kali ada pembaruan kode',
+                            'Mengedit langsung file kode di server produksi melalui FTP saat mahasiswa mengaksesnya',
+                            'Menghapus basis data lama dan membuat ulang dari awal setiap semester'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Blue-Green Deployment mengalihkan trafik secara mulus ke lingkungan versi baru yang sudah siap tanpa memutus sesi pengguna aktif.'
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: 'Smart Campus IoT & Monitoring Konsumsi Energi Gedung',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Tim diminta memantau konsumsi daya listrik (kWh) dan suhu ruangan di 15 gedung kampus setiap 5 detik. Protokol komunikasi IoT ringan yang paling sesuai untuk transmisi telemetri ini adalah...',
+                        options: [
+                            'MQTT (Message Queuing Telemetry Transport) berbasis Publish-Subscribe',
+                            'FTP (File Transfer Protocol) dengan unggah file CSV setiap 5 detik',
+                            'SMTP (Simple Mail Transfer Protocol) untuk mengirim email tiap pembacaan sensor',
+                            'Telnet tanpa enkripsi untuk mengirim paket data mentah'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'MQTT memiliki overhead header sangat kecil dan pola Publish-Subscribe yang efisien untuk jaringan sensor IoT real-time.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Data sensor energi mengalir jutaan baris per hari dengan stempel waktu (timestamp) berurutan. Jenis penyimpanan basis data yang paling optimal untuk arsitektur ini adalah...',
+                        options: [
+                            'Time-Series Database (seperti InfluxDB atau TimescaleDB)',
+                            'Penyimpanan file teks biasa (.txt) di folder lokal server web',
+                            'Graph Database untuk menyimpan relasi pertemanan antar sensor',
+                            'Spreadsheet Excel tunggal yang dibuka secara manual'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Time-Series Database dioptimalkan untuk penulisan berkecepatan tinggi, kompresi data deret waktu, dan agregasi per interval waktu.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Ketika koneksi Wi-Fi pada mikrokontroler ESP32 di gedung terputus sementara selama 10 menit, praktik pemrograman firmware yang baik agar data tidak hilang adalah...',
+                        options: [
+                            'Menyimpan data sementara di local buffer/flash memory dan melakukan sinkronisasi saat koneksi pulih',
+                            'Melakukan restart paksa mikrokontroler setiap 1 detik hingga Wi-Fi menyala',
+                            'Membuang seluruh pembacaan sensor dan mematikan perangkat',
+                            'Menghentikan pembacaan sensor suhu secara permanen'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Store-and-forward dengan local buffer menjamin integritas data telemetri meskipun terjadi gangguan jaringan sementara.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Bagaimana metode validasi kalibrasi pembacaan sensor arus listrik (PZEM-004T) pada sistem Smart Campus Anda agar akurat?',
+                        options: [
+                            'Membandingkan hasil bacaan sensor dengan alat ukur standar terkalibrasi (Clamp Meter) pada berbagai beban',
+                            'Mengasumsikan nilai default pabrik selalu 100% akurat tanpa pengujian fisik',
+                            'Hanya menguji tampilan grafik dashboard menggunakan data acak (mock)',
+                            'Mengukur suhu ruangan menggunakan termometer air raksa'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Kalibrasi komparatif menggunakan instrumen referensi standar memastikan selisih galat (error margin) sensor berada dalam batas toleransi.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Untuk mengamankan komunikasi antara perangkat edge gateway IoT di gedung kampus dengan Cloud Broker di produksi, langkah deployment wajib adalah...',
+                        options: [
+                            'Mengaktifkan enkripsi TLS/SSL (MQTTS) serta autentikasi sertifikat/token unik per perangkat',
+                            'Membuka port broker MQTT secara publik tanpa username dan password',
+                            'Menuliskan kredensial Wi-Fi secara hardcoded di repositori GitHub publik',
+                            'Menonaktifkan firewall jaringan kampus pada seluruh subnet IoT'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'MQTTS (MQTT over TLS) dan kredensial unik per perangkat mencegah penyadapan data maupun injeksi perintah palsu (spoofing).'
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: 'Aplikasi Mobile Augmented Reality (AR) Media Pembelajaran',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Target pengguna aplikasi AR Anatomi Manusia adalah siswa SMA dengan spesifikasi smartphone kelas menengah. Kendala utama yang harus diidentifikasi pada analisis kebutuhan adalah...',
+                        options: [
+                            'Keterbatasan dukungan sensor gyro/ARCore serta kapasitas RAM dan GPU perangkat target',
+                            'Kebutuhan koneksi fiber optik 10 Gbps di dalam ruang kelas',
+                            'Kewajiban menggunakan headset VR seharga puluhan juta rupiah',
+                            'Dukungan cetak 3D langsung dari layar smartphone'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Aplikasi AR mobile sangat bergantung pada kompatibilitas ARCore/ARKit dan efisiensi memori GPU pada perangkat menengah.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Dalam merancang interaksi pengguna (UI/UX) pada ruang 3D Augmented Reality, prinsip desain ergonomis yang paling tepat adalah...',
+                        options: [
+                            'Menempatkan kontrol HUD minimal di tepi layar dan menyediakan gestur pinch-to-zoom serta rotasi 360° yang intuitif',
+                            'Menutupi 80% layar kamera dengan teks paragraf panjang',
+                            'Mewajibkan pengguna mengetik koordinat X, Y, Z secara manual untuk memutar objek',
+                            'Menghilangkan indikator pemindaian permukaan lantai/meja (plane detection)'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Antarmuka AR harus menjaga visibilitas kamera tetap luas dengan gestur sentuh alami untuk manipulasi objek 3D.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Model 3D organ jantung memiliki 250.000 poligon sehingga menyebabkan frame rate turun drastis (lag) di smartphone. Optimasi teknis yang harus dilakukan developer adalah...',
+                        options: [
+                            'Melakukan mesh decimation (retopology low-poly), texture compression, dan baking normal map',
+                            'Meningkatkan resolusi tekstur menjadi 8K agar terlihat lebih tajam',
+                            'Memuat ulang model 3D dari internet pada setiap frame update()',
+                            'Menonaktifkan pencahayaan sepenuhnya sehingga objek menjadi hitam polos'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Pengurangan jumlah poligon (low-poly) dipadukan dengan normal map mempertahankan detail visual tanpa membebani GPU mobile.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Pengujian fungsional pelacakan marker/permukaan (tracking stability) pada aplikasi AR wajib dilakukan pada skenario...',
+                        options: [
+                            'Variasi intensitas pencahayaan ruangan, sudut kemiringan kamera, dan jarak pemindaian berbeda',
+                            'Hanya di dalam ruangan studio dengan lampu sorot konstan',
+                            'Hanya menggunakan emulator desktop tanpa kamera fisik',
+                            'Menutup lensa kamera dengan stiker hitam'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Algoritma computer vision pada AR sangat dipengaruhi pencahayaan, kontras permukaan, dan sudut pandang kamera.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Ukuran paket instalasi aplikasi membengkak menjadi 450 MB karena memuat 20 aset 3D pembelajaran. Solusi distribusi aplikasi terbaik adalah...',
+                        options: [
+                            'Menggunakan Dynamic Asset Delivery / Cloud Asset Bundles sehingga modul diunduh sesuai bab yang dipelajari',
+                            'Menghapus 18 materi pembelajaran agar aplikasi tetap kecil',
+                            'Meminta siswa mengunduh file ZIP secara terpisah dan mengekstraknya ke folder sistem',
+                            'Mengunggah aplikasi hanya dalam format source code mentah'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'On-demand Asset Bundles menjaga ukuran unduhan awal tetap ringan dan menghemat penyimpanan pengguna.'
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: 'Sistem Integrasi ERP & Manajemen Rantai Pasok (Supply Chain)',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Perusahaan manufaktur mengalami selisih stok antara gudang bahan baku, lini produksi, dan tim penjualan karena memakai spreadsheet terpisah. Tujuan utama integrasi ERP adalah...',
+                        options: [
+                            'Mewujudkan Single Source of Truth dengan sinkronisasi data inventaris dan pengadaan secara real-time',
+                            'Menambah jumlah file spreadsheet agar setiap staf memiliki salinan berbeda',
+                            'Menghapus seluruh proses persetujuan pembelian (Purchase Order)',
+                            'Memisahkan database akuntansi dari database gudang secara permanen'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'ERP menyatukan proses bisnis lintas departemen ke dalam satu basis data terpadu (Single Source of Truth).'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Untuk memodelkan alur proses bisnis dari permintaan pembelian (PR), persetujuan manajer, penerbitan PO, hingga penerimaan barang di gudang, diagram UML yang paling tepat adalah...',
+                        options: [
+                            'Activity Diagram dengan swimlanes untuk membedakan tanggung jawab tiap departemen',
+                            'Deployment Diagram yang hanya menampilkan spesifikasi kabel jaringan',
+                            'Object Diagram yang berisi satu contoh data barang',
+                            'Package Diagram tanpa alur kondisi percabangan'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Activity Diagram dengan swimlanes sangat efektif memvisualisasikan alur kerja lintas aktor/departemen dan titik keputusan persetujuan.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Saat mengintegrasikan modul ERP dengan API pihak ketiga milik vendor logistik yang terkadang lambat atau gagal merespons, pola desain kode yang tangguh adalah...',
+                        options: [
+                            'Menerapkan Message Queue (asynchronous processing) dengan mekanisme Retry dan Circuit Breaker',
+                            'Memblokir seluruh transaksi kasir hingga API vendor logistik kembali online',
+                            'Mengabaikan error HTTP 500 dan menandai barang sudah terkirim',
+                            'Melakukan perulangan while(true) tanpa jeda saat API gagal'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Message Queue dan pola Circuit Breaker mencegah kegagalan layanan eksternal menjatuhkan performa sistem ERP utama.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Sebelum migrasi dari sistem lama ke modul ERP baru, pengujian menyeluruh yang melibatkan staf gudang, keuangan, dan pengadaan menggunakan skenario bisnis nyata disebut...',
+                        options: [
+                            'User Acceptance Testing (UAT) & End-to-End Integration Testing',
+                            'Unit Testing pada fungsi format tanggal saja',
+                            'Penetration Testing pada router Wi-Fi tamu',
+                            'Mutation Testing pada pustaka CSS'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'UAT dan End-to-End Testing memastikan seluruh alur lintas modul sesuai dengan SOP operasional perusahaan.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Bagaimana strategi cutover (peralihan sistem) yang paling aman saat mengganti sistem inventaris lama ke ERP baru di perusahaan yang beroperasi setiap hari?',
+                        options: [
+                            'Parallel Run selama satu siklus tutup buku disertai validasi rekonsiliasi saldo stok awal',
+                            'Mematikan sistem lama secara mendadak tanpa mencadangkan data historis',
+                            'Memasukkan seluruh data transaksi 5 tahun terakhir secara ketik manual saat jam kerja',
+                            'Memberikan hak akses Administrator penuh kepada seluruh karyawan magang'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Parallel Run dan rekonsiliasi data menjamin akurasi saldo inventaris dan akuntansi sebelum sistem lama dipensiunkan.'
+                    }
+                ]
+            },
+            {
+                id: 5,
+                title: 'Sistem Informasi Manajemen Rumah Sakit (SIMRS) & Rekam Medis',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Dalam pengembangan Rekam Medis Elektronik (RME), regulasi kesehatan mewajibkan kerahasiaan data pasien serta keterlacakan perubahan data. Kebutuhan utama yang wajib ada adalah...',
+                        options: [
+                            'Role-Based Access Control (RBAC) ketat dan Audit Trail (log siapa, kapan, dan apa yang diubah)',
+                            'Fitur membagikan diagnosis pasien ke media sosial secara otomatis',
+                            'Akses terbuka seluruh rekam medis tanpa login bagi semua pengunjung rumah sakit',
+                            'Penghapusan permanen riwayat resep obat setelah pasien pulang'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'RBAC membatasi akses berdasarkan peran klinis, sedangkan Audit Trail menjamin akuntabilitas hukum rekam medis.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Agar SIMRS dapat bertukar data resume medis secara interoperabel dengan platform SATUSEHAT Kementerian Kesehatan, standar arsitektur pertukaran data yang digunakan adalah...',
+                        options: [
+                            'HL7 FHIR (Fast Healthcare Interoperability Resources) berbasis RESTful API & JSON',
+                            'Pengiriman file Microsoft Access (.mdb) melalui flashdisk',
+                            'Format audio WAV untuk menyimpan tekanan darah pasien',
+                            'Protokol IRC chat antar komputer perawat'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'HL7 FHIR merupakan standar internasional dan nasional (SATUSEHAT) untuk interoperabilitas data kesehatan modern.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Bagaimana cara penyimpanan data sensitif pasien seperti Nomor Induk Kependudukan (NIK) dan riwayat klinis di dalam basis data SIMRS sesuai praktik keamanan terbaik?',
+                        options: [
+                            'Enkripsi data at-rest (AES-256) dan enkripsi in-transit (HTTPS/TLS 1.3)',
+                            'Menyimpan seluruh data dalam bentuk plain-text agar mudah dibaca saat debugging',
+                            'Menggunakan encoding Base64 saja karena dianggap sudah aman sebagai enkripsi',
+                            'Menyimpan password dokter menggunakan algoritma MD5 tanpa salt'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Base64 hanyalah encoding, bukan enkripsi. Data medis wajib dilindungi dengan AES-256 saat tersimpan dan TLS saat dikirim.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Pada modul resep farmasi, sistem harus memberi peringatan otomatis jika dokter meresepkan obat yang memicu alergi tercatat pada pasien. Kasus uji ini termasuk dalam...',
+                        options: [
+                            'Boundary & Safety-Critical Functional Testing (Clinical Decision Support validation)',
+                            'Cosmetic UI Alignment Testing',
+                            'SEO Meta-Tag Testing',
+                            'Audio Latency Testing'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Validasi peringatan alergi obat bersifat safety-critical karena berdampak langsung pada keselamatan jiwa pasien.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Instalasi Gawat Darurat (IGD) beroperasi 24/7 tanpa henti. Arsitektur deployment SIMRS yang wajib diterapkan untuk menjamin ketersediaan tinggi (High Availability) adalah...',
+                        options: [
+                            'Arsitektur redundan Multi-Node dengan replikasi database real-time dan Automated Failover + Backup harian',
+                            'Menjalankan server pada satu komputer PC biasa di bawah meja resepsionis',
+                            'Melakukan backup data setahun sekali ke dalam CD-R',
+                            'Mematikan server setiap akhir pekan untuk menghemat listrik'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'High Availability dengan replikasi dan automated failover memastikan layanan IGD tetap berjalan meski salah satu node mengalami gangguan.'
+                    }
+                ]
+            },
+            {
+                id: 6,
+                title: 'Platform E-Commerce UMKM & Integrasi Payment Gateway',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'UMKM kuliner dan kerajinan membutuhkan pembayaran instan melalui QRIS, Virtual Account, dan e-Wallet tanpa menyimpan nomor kartu kredit pelanggan di server sendiri. Solusi yang tepat adalah...',
+                        options: [
+                            'Integrasi Payment Gateway tersertifikasi PCI-DSS menggunakan mekanisme tokenisasi dan Webhook',
+                            'Meminta pembeli mengirimkan foto kartu ATM melalui formulir unggah gambar',
+                            'Mencatat nomor CVV kartu pelanggan ke dalam tabel MySQL lokal',
+                            'Hanya menerima pembayaran tunai saat pembeli datang ke kantor developer'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Payment Gateway tersertifikasi PCI-DSS menangani pemrosesan sensitif secara aman dan memberi notifikasi status via Webhook.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Untuk memodelkan perubahan status pesanan pelanggan (Menunggu Pembayaran → Dibayar → Diproses → Dikirim → Selesai / Dibatalkan), diagram UML yang paling sesuai adalah...',
+                        options: [
+                            'State Machine Diagram (Statechart)',
+                            'Class Diagram tanpa metode',
+                            'Network Topology Diagram',
+                            'Component Diagram perangkat keras'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'State Machine Diagram secara jelas mendefinisikan setiap status (state) transaksi beserta event pemicu perpindahannya.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Payment Gateway dapat mengirim notifikasi Webhook yang sama lebih dari satu kali akibat gangguan jaringan. Bagaimana kode endpoint Webhook Anda mencegah saldo/pesanan diproses ganda?',
+                        options: [
+                            'Menerapkan Idempotency Key dan memverifikasi Signature Hash serta mengecek apakah status transaksi sudah PAID',
+                            'Langsung menambah stok atau poin loyalitas setiap kali endpoint Webhook dipanggil',
+                            'Menonaktifkan verifikasi signature agar semua request diterima lebih cepat',
+                            'Mengandalkan validasi hanya dari parameter URL GET di sisi klien'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Verifikasi signature memastikan keaslian pengirim, sementara idempotency mencegah pemrosesan ganda pada notifikasi duplikat.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Sebelum meluncurkan fitur checkout ke publik, pengujian skenario pembayaran gagal, kedaluwarsa (expired), dan pembatalan dilakukan menggunakan...',
+                        options: [
+                            'Lingkungan Sandbox / Simulator Payment Gateway dengan kasus uji negatif (Negative Testing)',
+                            'Kartu kredit pribadi tim dengan transaksi uang sungguhan bernilai jutaan rupiah',
+                            'Melewati pengujian pembayaran dan langsung mengaktifkan mode produksi',
+                            'Mengubah status pesanan langsung di database tanpa melalui alur checkout'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Mode Sandbox memungkinkan simulasi seluruh skenario pembayaran sukses, gagal, maupun kedaluwarsa secara aman tanpa biaya.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Saat kampanye promo tanggal kembar (11.11), trafik katalog produk meningkat 10 kali lipat. Optimasi deployment agar halaman produk tetap cepat adalah...',
+                        options: [
+                            'Menggunakan CDN untuk aset gambar dan Redis Caching untuk katalog produk populer',
+                            'Menampilkan gambar produk mentah berukuran 15 MB per item tanpa kompresi',
+                            'Menjalankan query JOIN 8 tabel setiap kali halaman beranda dibuka tanpa cache',
+                            'Membatasi pengunjung website maksimal 5 orang per jam'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Kombinasi CDN dan in-memory cache (Redis) mengurangi beban query database secara drastis saat lonjakan pengunjung.'
+                    }
+                ]
+            },
+            {
+                id: 7,
+                title: 'Sistem Analitik Prediktif & Rekomendasi Berbasis Machine Learning',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Perusahaan ritel ingin memprediksi pelanggan yang berpotensi berhenti berlangganan (Customer Churn) agar tim pemasaran dapat memberikan promo retensi. Metrik evaluasi model yang paling krusial adalah...',
+                        options: [
+                            'Recall dan F1-Score pada kelas Churn (agar pelanggan yang benar-benar akan berhenti tidak terlewat)',
+                            'Akurasi semata meskipun 95% data adalah pelanggan tidak churn (imbalanced dataset)',
+                            'Kecepatan animasi logo pada halaman login',
+                            'Jumlah baris kode CSS pada halaman laporan'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Pada dataset tidak seimbang (imbalanced), akurasi tinggi bisa menipu; Recall dan F1-Score lebih tepat mengukur deteksi kelas minoritas.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Dalam merancang pipeline data Machine Learning dari data mentah hingga model siap melayani prediksi, tahapan wajib untuk mencegah Data Leakage adalah...',
+                        options: [
+                            'Membagi data (Train-Test Split) terlebih dahulu sebelum melakukan normalisasi/imputasi fitur',
+                            'Melakukan standardisasi dan oversampling SMOTE pada seluruh dataset sebelum split',
+                            'Memasukkan variabel target masa depan ke dalam fitur pelatihan',
+                            'Melatih model menggunakan seluruh data uji agar akurasinya 100%'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Preprocessing harus di-fit hanya pada data latih (training set) agar informasi distribusi data uji tidak bocor ke model.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Untuk menyajikan hasil prediksi model Python (Scikit-Learn/PyTorch) ke aplikasi web utama secara modular dan cepat, arsitektur integrasi yang paling tepat adalah...',
+                        options: [
+                            'Membungkus model menjadi microservice REST API menggunakan FastAPI dengan skema validasi Pydantic',
+                            'Menjalankan pelatihan ulang model dari nol setiap kali pengguna mengklik tombol di web',
+                            'Menulis ulang bobot neural network secara manual menggunakan percabangan if-else di HTML',
+                            'Mengirim seluruh dataset mentah berukuran 5 GB ke browser pengguna'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'FastAPI menyediakan layanan inferensi asinkron berkinerja tinggi dengan dokumentasi OpenAPI otomatis.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Model rekomendasi produk menunjukkan akurasi 99% pada data latih, namun turun menjadi 61% pada data validasi baru. Fenomena ini dan solusinya adalah...',
+                        options: [
+                            'Overfitting — diatasi dengan regularisasi, cross-validation, penyederhanaan kompleksitas model, atau menambah data latih',
+                            'Underfitting — diatasi dengan menghapus 80% data latih yang ada',
+                            'Hardware failure — diatasi dengan mengganti monitor resolusi lebih tinggi',
+                            'SQL Injection — diatasi dengan menambahkan index pada tabel'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Perbedaan performa tajam antara data latih dan data validasi menandakan overfitting (model menghafal noise data latih).'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Setelah sistem berjalan 6 bulan di produksi, pola belanja pelanggan berubah sehingga akurasi prediksi menurun (Model Drift). Praktik MLOps yang tepat adalah...',
+                        options: [
+                            'Monitoring distribusi data & performa prediksi berkala serta pipeline automated retraining',
+                            'Membiarkan model lama berjalan selamanya tanpa evaluasi',
+                            'Menghapus fitur analitik dan menggantinya dengan angka acak',
+                            'Mematikan server setiap malam agar model beristirahat'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Data/Concept Drift adalah hal wajar di dunia nyata sehingga pemantauan berkelanjutan dan pelatihan ulang terjadwal sangat penting.'
+                    }
+                ]
+            },
+            {
+                id: 8,
+                title: 'Audit Keamanan Aplikasi Web & Mitigasi Kerentanan OWASP',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Pada tahap awal perancangan portal layanan publik, tim melakukan Threat Modeling menggunakan kerangka STRIDE. Apa tujuan utama kegiatan ini?',
+                        options: [
+                            'Mengidentifikasi potensi ancaman keamanan (Spoofing, Tampering, Repudiation, dll.) sejak fase desain sebelum kode ditulis',
+                            'Memilih palet warna antarmuka pengguna agar terlihat menarik',
+                            'Menghitung biaya lisensi perangkat lunak perkantoran',
+                            'Mempercepat proses rendering animasi 3D di browser'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Security by Design melalui Threat Modeling menemukan celah arsitektur lebih awal sehingga biaya perbaikan jauh lebih rendah.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Untuk mengamankan sesi autentikasi pada arsitektur Single Page Application (SPA) dan REST API dari serangan XSS maupun CSRF, desain penyimpanan token yang paling aman adalah...',
+                        options: [
+                            'Menyimpan Refresh Token di HttpOnly, Secure, SameSite=Strict Cookie dan Access Token berumur pendek',
+                            'Menyimpan password pengguna dalam bentuk plain-text di LocalStorage',
+                            'Mengirimkan token rahasia melalui parameter URL (query string) pada setiap navigasi',
+                            'Menggunakan satu kunci rahasia statis yang sama untuk semua pengguna'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Cookie dengan atribut HttpOnly tidak dapat dibaca oleh skrip JavaScript (mitigasi XSS), sementara SameSite=Strict memitigasi CSRF.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Auditor menemukan bahwa kolom pencarian artikel rentan terhadap SQL Injection dan Stored Cross-Site Scripting (XSS). Langkah perbaikan kode yang tepat adalah...',
+                        options: [
+                            'Menggunakan Parameterized Queries (Prepared Statements) dan melakukan Context-Aware Output Encoding + CSP',
+                            'Hanya memblokir kata kunci "SELECT" menggunakan fungsi replace() huruf kecil di JavaScript',
+                            'Menonaktifkan fitur pencarian bagi seluruh pengguna terdaftar',
+                            'Menyembunyikan pesan error dengan warna teks putih'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Prepared Statements memisahkan struktur perintah SQL dari data input, sementara Output Encoding & CSP mencegah eksekusi skrip berbahaya.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Kombinasi pengujian keamanan otomatis yang memindai kode sumber (white-box) dan menguji aplikasi yang sedang berjalan (black-box) dalam pipeline CI/CD adalah...',
+                        options: [
+                            'SAST (Static Application Security Testing) dan DAST (Dynamic Application Security Testing)',
+                            'A/B Testing warna tombol dan Survey Kepuasan Pelanggan',
+                            'Alpha Testing dan Beta Testing fokus pada tata letak font',
+                            'Manual Spell-Check pada halaman Tentang Kami'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'SAST mendeteksi kerentanan pada level kode sumber/dependensi, sedangkan DAST menguji celah pada aplikasi yang sedang berjalan.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Saat mempresentasikan hasil audit keamanan di depan penguji, tindakan bertanggung jawab (Responsible Disclosure) dan pengerasan server (Hardening) yang wajib diterapkan adalah...',
+                        options: [
+                            'Menonaktifkan mode debug/stack trace di produksi, menerapkan prinsip Least Privilege, dan mengaktifkan WAF & HSTS',
+                            'Menampilkan seluruh isi file .env pada halaman error 500 agar mudah diperiksa',
+                            'Menjalankan container aplikasi dengan hak akses root penuh',
+                            'Membuka port SSH (22) dan database (5432) ke seluruh alamat IP publik tanpa firewall'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Server hardening mencegah kebocoran informasi teknis (stack trace) dan membatasi permukaan serangan (attack surface).'
+                    }
+                ]
+            },
+            {
+                id: 9,
+                title: 'Smart Agriculture & Otomasi Irigasi Lahan Berbasis Sensor',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Lahan pertanian hortikultura seluas 3 hektar memiliki area tanpa sinyal Wi-Fi dengan jarak antar titik sensor hingga 1,5 km. Teknologi komunikasi nirkabel yang paling tepat adalah...',
+                        options: [
+                            'LoRaWAN (Long Range Wide Area Network) berdaya rendah dengan jangkauan kilometer',
+                            'Bluetooth Classic dengan jangkauan maksimal 10 meter',
+                            'Kabel HDMI sepanjang 1,5 kilometer di tengah sawah',
+                            'NFC (Near Field Communication) jarak 4 sentimeter'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'LoRaWAN dirancang khusus untuk komunikasi jarak jauh (hingga beberapa kilometer) dengan konsumsi baterai sangat rendah di area agrikultur.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Bagaimana arsitektur sistem kontrol irigasi yang aman agar tanaman tidak kekeringan atau kebanjiran jika koneksi internet menuju server cloud terputus?',
+                        options: [
+                            'Edge Control (keputusan buka/tutup katup berdasarkan ambang batas kelembapan dijalankan lokal di mikrokontroler/gateway)',
+                            'Seluruh logika penyiraman bergantung 100% pada klik manual petani dari luar kota',
+                            'Pompa air dibiarkan menyala terus-menerus selama 24 jam penuh',
+                            'Menonaktifkan sensor kelembapan tanah saat cuaca mendung'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Edge computing memastikan otomasi irigasi tetap berjalan otonom dan andal tanpa ketergantungan mutlak pada konektivitas cloud.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Node sensor di tengah kebun menggunakan panel surya kecil dan baterai LiFePO4. Teknik pemrograman mikrokontroler untuk menghemat daya baterai secara signifikan adalah...',
+                        options: [
+                            'Menerapkan mode Deep Sleep dan hanya membangunkan mikrokontroler setiap 15 menit untuk membaca & mengirim data',
+                            'Menyalakan seluruh LED indikator terang benderang sepanjang malam',
+                            'Melakukan polling sensor setiap 1 milidetik tanpa jeda',
+                            'Menjalankan server web berat di dalam node sensor bertenaga baterai'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Siklus Deep Sleep memangkas konsumsi arus dari puluhan miliampere menjadi mikroampere sehingga baterai bertahan berbulan-bulan.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Dalam pengujian ketahanan lapangan (Field Testing) perangkat Smart Agriculture, aspek fisik dan sistem yang wajib diverifikasi adalah...',
+                        options: [
+                            'Ketahanan casing terhadap air/debu (rating IP65), stabilitas pembacaan saat hujan lebat, dan fail-safe katup solenoid',
+                            'Kecepatan bermain game 3D pada layar LCD kecil di kotak panel',
+                            'Kemampuan perangkat mengapung di kolam renang dalam ruangan',
+                            'Pengujian hanya selama 5 menit di meja ruang ber-AC'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Lingkungan agrikultura terpapar panas, kelembapan tinggi, dan hujan sehingga perlindungan IP65 serta mekanisme fail-safe sangat krusial.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Petani membutuhkan antarmuka yang mudah dipahami untuk memantau kondisi lahan dan mengatur jadwal penyiraman. Fitur dashboard terbaik yang ditampilkan saat Expo adalah...',
+                        options: [
+                            'Visualisasi peta zona lahan berkode warna, grafik tren kelembapan tanah, serta notifikasi peringatan dini via WhatsApp/Telegram',
+                            'Tampilan log biner heksadesimal mentah tanpa satuan pengukuran',
+                            'Antarmuka baris perintah (CLI) yang mewajibkan petani menulis query SQL',
+                            'Laporan PDF 200 halaman yang dikirim setiap jam'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Visualisasi status zona yang intuitif dan peringatan proaktif memudahkan petani mengambil keputusan cepat di lapangan.'
+                    }
+                ]
+            },
+            {
+                id: 10,
+                title: 'Learning Management System (LMS) Adaptif Berbasis Generative AI',
+                questions: [
+                    {
+                        phaseLabel: 'Fase 1: Analisis Kebutuhan',
+                        question: 'Dosen menginginkan asisten AI di dalam LMS yang menjawab pertanyaan mahasiswa hanya berdasarkan modul kuliah resmi agar tidak mengarang jawaban (halusinasi). Pendekatan arsitektur yang tepat adalah...',
+                        options: [
+                            'Retrieval-Augmented Generation (RAG) yang mengambil konteks dari basis pengetahuan materi kuliah terverifikasi',
+                            'Membiarkan model LLM menjawab bebas tanpa referensi dokumen kuliah',
+                            'Melatih ulang model bahasa raksasa dari nol untuk setiap pertanyaan mahasiswa',
+                            'Menyalin seluruh jawaban dari forum internet tanpa penyaringan'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'RAG membatasi konteks jawaban AI pada dokumen kuliah yang diindeks dan menyertakan sitasi sumber sehingga menekan halusinasi.'
+                    },
+                    {
+                        phaseLabel: 'Fase 2: Desain Sistem & UML',
+                        question: 'Untuk menyimpan representasi numerik (embeddings) dari ribuan paragraf materi PDF/slide kuliah dan mencari bagian paling relevan secara semantik, komponen yang dibutuhkan adalah...',
+                        options: [
+                            'Vector Database (seperti pgvector, Qdrant, atau Pinecone) dengan indeks pencarian kemiripan kosinus (Cosine Similarity)',
+                            'Penyimpanan file audio MP3 untuk setiap kata dalam dokumen',
+                            'Tabel relasional tanpa indeks menggunakan pencarian LIKE "%kata%" saja',
+                            'Penyimpanan sementara di dalam sessionStorage browser'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Vector Database memungkinkan pencarian kemiripan makna (semantic search) berkecepatan tinggi untuk pipeline RAG.'
+                    },
+                    {
+                        phaseLabel: 'Fase 3: Pengembangan & Kode',
+                        question: 'Dalam pengembangan fitur kuis adaptif otomatis, bagaimana cara memastikan respons dari API Generative AI selalu terstruktur (berupa JSON valid berisi soal, opsi, dan kunci jawaban)?',
+                        options: [
+                            'Menggunakan Structured Outputs / JSON Schema enforcement disertai validasi parser & fallback di backend',
+                            'Meminta AI menjawab dalam paragraf bebas lalu memotong teks berdasarkan jumlah spasi',
+                            'Menampilkan teks mentah error API langsung kepada mahasiswa saat kuis berlangsung',
+                            'Menyimpan API Key penyedia AI langsung di dalam kode JavaScript frontend'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Structured Outputs menjamin format JSON konsisten untuk dirender UI, sementara API Key wajib dijaga rahasia di server backend.'
+                    },
+                    {
+                        phaseLabel: 'Fase 4: Pengujian & QA',
+                        question: 'Selain pengujian fungsional web, pengujian kualitas khusus yang wajib dilakukan pada fitur asisten AI di LMS adalah...',
+                        options: [
+                            'Evaluasi Faithfulness/Groundedness (kesesuaian jawaban dengan materi), Prompt Injection Testing, dan batas latensi respons',
+                            'Menguji kecepatan kipas laptop pengembang saat membuka CSS',
+                            'Hanya memeriksa apakah warna tombol kirim sudah biru',
+                            'Menguji sistem dengan satu kata sapaan "Halo" saja'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Evaluasi groundedness memastikan jawaban setia pada sumber materi kuliah, sementara uji prompt injection mencegah penyalahgunaan AI.'
+                    },
+                    {
+                        phaseLabel: 'Fase 5: Deployment & Sidang Expo',
+                        question: 'Untuk mengendalikan biaya penggunaan token API AI saat ratusan mahasiswa mengakses LMS menjelang ujian akhir, strategi deployment yang bijak adalah...',
+                        options: [
+                            'Menerapkan Semantic Caching untuk pertanyaan serupa, Rate Limiting per mahasiswa, dan pemilihan ukuran model yang efisien',
+                            'Memberikan kuota permintaan tanpa batas ke API termahal tanpa caching',
+                            'Menonaktifkan seluruh fitur LMS selama minggu ujian berlangsung',
+                            'Membagikan satu akun admin bersama kepada seluruh mahasiswa'
+                        ],
+                        correctIndex: 0,
+                        explanation: 'Semantic caching dan rate limiting menjaga efisiensi biaya operasional sekaligus mempertahankan responsivitas layanan.'
+                    }
+                ]
+            }
+        ];
+
+        // ----------------------------------------------------------------------------
+        // 3. FUNGSI HASH DETERMINISTIK NIM & PENYIMPANAN LOCALSTORAGE + TIMESTAMP
+        // ----------------------------------------------------------------------------
+        const STORAGE_KEY = 'capstone_quest_3d_records_v1';
+        const TARGET_SPREADSHEET_ID = '1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o';
+        const TARGET_SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing';
+        const GSHEET_WEBHOOK_STORAGE_KEY = 'capstone_quest_3d_gsheet_webhook_v1';
+
+        function getGSheetWebhookUrl() {
+            try {
+                return (localStorage.getItem(GSHEET_WEBHOOK_STORAGE_KEY) || '').trim();
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function saveGSheetWebhookUrl(url) {
+            try {
+                localStorage.setItem(GSHEET_WEBHOOK_STORAGE_KEY, String(url || '').trim());
+            } catch (e) {
+                // Abaikan jika storage terbatas
+            }
+            updateGSheetConnectionBadges();
+        }
+
+        function updateGSheetConnectionBadges() {
+            const url = getGSheetWebhookUrl();
+            const isConnected = url.startsWith('https://script.google.com/');
+            const startPill = document.getElementById('gsheet-status-pill-start');
+            if (startPill) {
+                if (isConnected) {
+                    startPill.textContent = '✅ Auto-Kirim Aktif';
+                    startPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white';
+                } else {
+                    startPill.textContent = '📋 Siap Salin / Setup Webhook';
+                    startPill.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800';
+                }
+            }
+            const setupFeedback = document.getElementById('gsheet-setup-feedback');
+            if (setupFeedback) {
+                setupFeedback.textContent = isConnected
+                    ? '✅ URL Webhook aktif! Hasil mahasiswa otomatis dikirim ke Spreadsheet.'
+                    : '⚠️ Belum ada URL Webhook. Anda tetap dapat menyalin baris atau mengekspor CSV.';
+            }
+        }
+
+        /**
+         * Menyalin teks ke clipboard menggunakan document.execCommand('copy') agar kompatibel dengan iFrame
+         */
+        function copyTextToClipboard(text, toastMessage) {
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            tempArea.style.position = 'fixed';
+            tempArea.style.left = '-9999px';
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                if (toastMessage) showFloatingToast(toastMessage, 'text-emerald-300');
+            } catch (e) {
+                showFloatingToast('⚠️ Gagal menyalin teks ke clipboard', 'text-rose-300');
+            }
+            document.body.removeChild(tempArea);
+        }
+
+        /**
+         * Menyalin satu baris rekaman dalam format Tab-Separated Values (TSV)
+         * sehingga saat di-paste (Ctrl+V) di Google Sheets langsung terpisah per kolom!
+         */
+        function copyRecordAsSpreadsheetRow(record) {
+            if (!record) return;
+            const cols = [
+                record.timestamp,
+                record.nim,
+                record.nama,
+                record.paketNo,
+                record.paketJudul,
+                record.skor,
+                record.benar,
+                record.durasi,
+                record.nilaiAngka,
+                record.grade,
+                record.status
+            ];
+            const tsvRow = cols.map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t');
+            copyTextToClipboard(tsvRow, '📋 Baris disalin! Tempel (Ctrl+V) di Google Spreadsheet');
+        }
+
+        /**
+         * Mengirim data hasil mahasiswa ke Google Spreadsheet melalui Google Apps Script Web App
+         */
+        async function sendRecordToGoogleSheet(record, isTest = false) {
+            const webhookUrl = getGSheetWebhookUrl();
+            const statusBadge = document.getElementById('end-gsheet-status-badge');
+            const helperText = document.getElementById('end-gsheet-helper-text');
+
+            if (!webhookUrl) {
+                if (!isTest && statusBadge && helperText) {
+                    statusBadge.textContent = '⚠️ Webhook Belum Diatur';
+                    statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800';
+                    helperText.textContent = 'Klik "Salin Baris (Paste ke Sheet)" lalu tempel di Google Spreadsheet, atau klik "Konfigurasi Webhook" untuk pengiriman otomatis.';
+                }
+                return false;
+            }
+
+            if (!isTest && statusBadge) {
+                statusBadge.textContent = '⏳ Mengirim ke Google Sheet...';
+                statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800';
+            }
+
+            try {
+                await fetch(webhookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(record)
+                });
+
+                record.syncedToSheet = true;
+                updateRecordSyncFlag(record.timestamp, record.nim, true);
+
+                if (!isTest && statusBadge && helperText) {
+                    statusBadge.textContent = '✅ Terkirim ke Google Spreadsheet';
+                    statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white';
+                    helperText.textContent = `Data NIM ${record.nim} (${record.nama}) telah dikirim ke Google Spreadsheet target pada ${record.timestamp}.`;
+                }
+                return true;
+            } catch (err) {
+                if (!isTest && statusBadge && helperText) {
+                    statusBadge.textContent = '❌ Gagal Kirim Otomatis';
+                    statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800';
+                    helperText.textContent = 'Koneksi ke endpoint Apps Script terganggu. Gunakan tombol "Kirim ke Spreadsheet" untuk mencoba lagi atau "Salin Baris".';
+                }
+                return false;
+            }
+        }
+
+        function updateRecordSyncFlag(timestamp, nim, flag) {
+            try {
+                const list = loadSavedRecords();
+                let changed = false;
+                list.forEach(item => {
+                    if (item.timestamp === timestamp && item.nim === nim) {
+                        item.syncedToSheet = flag;
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+                }
+            } catch (e) {
+                // Abaikan error storage
+            }
+        }
+
+        /**
+         * Menghasilkan indeks paket 0..9 secara deterministik berdasarkan NIM mahasiswa
+         * Menggunakan algoritma FNV-1a 32-bit agar perbedaan 1 digit NIM terdistribusi merata.
+         */
+        function getDeterministicPackageIndex(nimRaw) {
+            const cleanNim = String(nimRaw || '').trim().toUpperCase();
+            if (!cleanNim) return 0;
+            let hash = 0x811c9dc5;
+            for (let i = 0; i < cleanNim.length; i++) {
+                hash ^= cleanNim.charCodeAt(i);
+                hash = Math.imul(hash, 0x01000193);
+            }
+            return (hash >>> 0) % CAPSTONE_CASE_PACKAGES.length;
+        }
+
+        /**
+         * Format tanggal & waktu lokal Indonesia: DD/MM/YYYY HH:mm:ss WIB
+         */
+        function getFormattedIndonesiaTimestamp(dateObj = new Date()) {
+            const pad = (n) => String(n).padStart(2, '0');
+            const dd = pad(dateObj.getDate());
+            const mm = pad(dateObj.getMonth() + 1);
+            const yyyy = dateObj.getFullYear();
+            const hh = pad(dateObj.getHours());
+            const min = pad(dateObj.getMinutes());
+            const ss = pad(dateObj.getSeconds());
+            return `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss} WIB`;
+        }
+
+        function loadSavedRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveRecordToStorage(record) {
+            try {
+                const list = loadSavedRecords();
+                list.unshift(record); // Data terbaru di paling atas
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+                updateHistoryBadge();
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function updateHistoryBadge() {
+            const count = loadSavedRecords().length;
+            const badge = document.getElementById('history-count-badge');
+            if (badge) badge.textContent = count;
+            const totalTxt = document.getElementById('history-total-text');
+            if (totalTxt) totalTxt.textContent = count;
+        }
+
+        // ----------------------------------------------------------------------------
+        // 4. VARIABEL GLOBAL SCENE, FISIKA & STATUS GAME
+        // ----------------------------------------------------------------------------
+        let scene, camera, renderer, clock;
+        let playerGroup, playerParts = {}, navArrowMesh, shieldBubbleMesh;
+        let beaconGroup, beaconRing1, beaconRing2;
+        let ambientParticles;
+
+        const platforms = [];
+        let activeCollectibles = [];
+        let hazards = [];
+        let powerUps = [];
+        let burstParticles = [];
+
+        // Data Mahasiswa & Paket Soal Aktif
+        let currentStudent = {
+            nim: '',
+            nama: '',
+            packageIndex: 0
+        };
+        let lastCompletedRecord = null;
+
+        // Status Permainan
+        const GAME_DURATION = 180; // 3 menit (180 detik)
+        let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED_MODAL' | 'ENDED'
+        let currentPhaseIndex = 0;
+        let phaseCollected = 0;
+        let quizCorrectCount = 0;
+        let score = 0;
+        let hearts = 5;
+        const MAX_HEARTS = 5;
+        let timeLeft = GAME_DURATION;
+        let invulnerableTimer = 0;
+        let speedBuffTimer = 0;
+        let shieldBuffTimer = 0;
+        let activeQuizAnswered = false;
+        let activeQuizIsFinalPhase = false;
+
+        // Fisika Pemain
+        const playerPhysics = {
+            pos: new THREE.Vector3(0, 0, 8),
+            vel: new THREE.Vector3(0, 0, 0),
+            radius: 0.65,
+            height: 2.1,
+            baseSpeed: 12.5,
+            jumpForce: 13.5,
+            gravity: 34.0,
+            isGrounded: true,
+            facingAngle: Math.PI,
+            walkCycle: 0
+        };
+
+        const keys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            jump: false
+        };
+        let cameraYawOffset = 0;
+        let isDraggingCamera = false;
+        let prevMouseX = 0;
+
+        // ----------------------------------------------------------------------------
+        // 5. INISIALISASI THREE.JS & DUNIA 3D CAMPUS TECH ARENA
+        // ----------------------------------------------------------------------------
+        function initThree() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xdbeafe);
+            scene.fog = new THREE.FogExp2(0xdbeafe, 0.0085);
+
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 220);
+            camera.position.set(0, 16, 26);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            clock = new THREE.Clock();
+
+            setupLighting();
+            buildCampusEnvironment();
+            buildPlayerAvatar();
+            buildZoneBeacon();
+            buildAmbientParticles();
+
+            window.addEventListener('resize', onWindowResize);
+            setupInputListeners();
+            updateHistoryBadge();
+        }
+
+        function setupLighting() {
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.85);
+            hemiLight.position.set(0, 50, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(28, 46, 30);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 5;
+            dirLight.shadow.camera.far = 130;
+            const d = 48;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+        }
+
+        function addPlatformCollider(minX, maxX, minZ, maxZ, topY, options = {}) {
+            platforms.push({
+                minX,
+                maxX,
+                minZ,
+                maxZ,
+                topY,
+                isRamp: options.isRamp || false,
+                rampAxis: options.rampAxis || 'z',
+                lowCoord: options.lowCoord || 0,
+                highCoord: options.highCoord || 0,
+                lowY: options.lowY || 0
+            });
+        }
+
+        /**
+         * Membuat jalur lantai bercahaya penghubung antar zona proyek
+         */
+        function createGlowingPath(x1, z1, x2, z2, colorHex) {
+            const dx = x2 - x1;
+            const dz = z2 - z1;
+            const length = Math.hypot(dx, dz);
+            const angle = Math.atan2(dx, dz);
+
+            const pathMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.5, length),
+                new THREE.MeshBasicMaterial({
+                    color: colorHex,
+                    transparent: true,
+                    opacity: 0.35,
+                    side: THREE.DoubleSide
+                })
+            );
+            pathMesh.rotation.x = -Math.PI / 2;
+            pathMesh.rotation.z = -angle;
+            pathMesh.position.set((x1 + x2) / 2, 0.025, (z1 + z2) / 2);
+            scene.add(pathMesh);
+        }
+
+        function buildCampusEnvironment() {
+            const floorGeo = new THREE.BoxGeometry(82, 1, 82);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0xf1f5f9,
+                roughness: 0.75,
+                metalness: 0.05
+            });
+            const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.position.set(0, -0.5, 0);
+            floorMesh.receiveShadow = true;
+            scene.add(floorMesh);
+
+            const gridHelper = new THREE.GridHelper(80, 40, 0x94a3b8, 0xcbd5e1);
+            gridHelper.position.y = 0.02;
+            scene.add(gridHelper);
+
+            // Jalur bercahaya menghubungkan Central Plaza (0, 4) ke ke-5 Zona Capstone
+            createGlowingPath(0, 4, -22, 18, 0x3b82f6);  // Ke Zona 1 (Stakeholder Lounge)
+            createGlowingPath(0, 4, -22, -18, 0xa855f7); // Ke Zona 2 (Architecture Studio)
+            createGlowingPath(0, 4, 22, -18, 0xf59e0b);  // Ke Zona 3 (Dev Zone)
+            createGlowingPath(0, 4, 22, 18, 0x10b981);   // Ke Zona 4 (Testing Lab)
+            createGlowingPath(0, 4, 0, -25, 0x06b6d4);   // Ke Zona 5 (Capstone Expo Stage)
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 });
+            const neonTrimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const borders = [
+                { x: 0, z: -40.5, w: 82, d: 1 },
+                { x: 0, z: 40.5, w: 82, d: 1 },
+                { x: -40.5, z: 0, w: 1, d: 82 },
+                { x: 40.5, z: 0, w: 1, d: 82 }
+            ];
+            borders.forEach(b => {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(b.w, 1.4, b.d), wallMat);
+                wall.position.set(b.x, 0.7, b.z);
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                scene.add(wall);
+
+                const trim = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.12, b.d + 0.06), neonTrimMat);
+                trim.position.set(b.x, 1.35, b.z);
+                scene.add(trim);
+            });
+
+            // Central Hub Plaza (x: 0, z: 4)
+            const hubRing = new THREE.Mesh(
+                new THREE.RingGeometry(5.5, 6.2, 48),
+                new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide })
+            );
+            hubRing.rotation.x = -Math.PI / 2;
+            hubRing.position.set(0, 0.03, 4);
+            scene.add(hubRing);
+
+            const pedBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.6, 2.0, 0.6, 24),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 })
+            );
+            pedBase.position.set(0, 0.3, -2);
+            pedBase.castShadow = true;
+            pedBase.receiveShadow = true;
+            scene.add(pedBase);
+
+            const holoCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.95, 0),
+                new THREE.MeshStandardMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.6,
+                    wireframe: true
+                })
+            );
+            holoCore.position.set(0, 2.1, -2);
+            scene.add(holoCore);
+
+            function createZonePad(x, z, w, d, colorHex) {
+                const pad = new THREE.Mesh(
+                    new THREE.BoxGeometry(w, 0.08, d),
+                    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.6 })
+                );
+                pad.position.set(x, 0.04, z);
+                pad.receiveShadow = true;
+                scene.add(pad);
+            }
+
+            function createSolidBlock(x, y, z, w, h, d, colorHex) {
+                const mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(w, h, d),
+                    new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 })
+                );
+                mesh.position.set(x, y + h / 2, z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+
+                addPlatformCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + h);
+            }
+
+            function createRampBlock(x, z, w, h, d, axis, lowCoord, highCoord, colorHex) {
+                const shape = new THREE.Shape();
+                shape.moveTo(0, 0);
+                shape.lineTo(axis === 'z' ? d : w, 0);
+                shape.lineTo(axis === 'z' ? d : w, h);
+                shape.closePath();
+
+                const extrudeSettings = { steps: 1, depth: axis === 'z' ? w : d, bevelEnabled: false };
+                const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+                const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                if (axis === 'z') {
+                    mesh.rotation.y = -Math.PI / 2;
+                    if (highCoord > lowCoord) {
+                        mesh.position.set(x + w / 2, 0, lowCoord);
+                    } else {
+                        mesh.rotation.y = Math.PI / 2;
+                        mesh.position.set(x - w / 2, 0, lowCoord);
+                    }
+                } else {
+                    if (highCoord > lowCoord) {
+                        mesh.position.set(lowCoord, 0, z - d / 2);
+                    } else {
+                        mesh.rotation.y = Math.PI;
+                        mesh.position.set(lowCoord, 0, z + d / 2);
+                    }
+                }
+                scene.add(mesh);
+
+                addPlatformCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, h, {
+                    isRamp: true,
+                    rampAxis: axis,
+                    lowCoord: lowCoord,
+                    highCoord: highCoord,
+                    lowY: 0
+                });
+            }
+
+            // ZONA 1: STAKEHOLDERS LOUNGE (Barat Daya)
+            createZonePad(-22, 18, 22, 20, 0xdbeafe);
+            createSolidBlock(-16, 0, 23, 6, 1.3, 6, 0x3b82f6);
+            createRampBlock(-16, 18.25, 4, 1.3, 3.5, 'z', 16.5, 20.0, 0x60a5fa);
+            createWorkstationPod(-25, 19, 0x2563eb);
+            createWorkstationPod(-21, 13, 0x2563eb);
+
+            // ZONA 2: ARCHITECTURE STUDIO (Barat Laut)
+            createZonePad(-22, -18, 22, 20, 0xf3e8ff);
+            createSolidBlock(-20, 0, -19, 10, 1.4, 10, 0x9333ea);
+            createRampBlock(-13.25, -18, 3.5, 1.4, 4, 'x', -11.5, -15.0, 0xc084fc);
+            createSolidBlock(-28, 0, -23, 6, 2.7, 6, 0x7e22ce);
+            createWorkstationPod(-27, -13, 0x9333ea);
+
+            // ZONA 3: DEV ZONE & SERVER FARM (Timur Laut)
+            createZonePad(22, -18, 22, 20, 0xfef3c7);
+            createSolidBlock(29, 0, -25, 6, 1.4, 6, 0xd97706);
+            createRampBlock(24.25, -25, 3.5, 1.4, 4, 'x', 22.5, 26.0, 0xfbbf24);
+            createServerPillar(18, -15);
+            createServerPillar(26, -15);
+            createServerPillar(18, -23);
+
+            // ZONA 4: QA TESTING LAB (Tenggara)
+            createZonePad(22, 18, 22, 20, 0xd1fae5);
+            createSolidBlock(21, 0, 25, 7, 1.4, 5, 0x059669);
+            createRampBlock(21, 20.75, 4, 1.4, 3.5, 'z', 19.0, 22.5, 0x34d399);
+            createWorkstationPod(27, 14, 0x10b981);
+            createWorkstationPod(15, 22, 0x10b981);
+
+            // ZONA 5: GRAND CAPSTONE EXPO STAGE (Utara Tengah)
+            createZonePad(0, -30, 22, 14, 0xcffafe);
+            createSolidBlock(0, 0, -31.5, 16, 1.6, 9, 0x1e293b);
+            createRampBlock(0, -24.75, 7, 1.6, 4.5, 'z', -22.5, -27.0, 0x06b6d4);
+
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, metalness: 0.4, roughness: 0.3 });
+            const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.8, 6.5, 0.8), pillarMat);
+            leftPost.position.set(-7.2, 4.8, -34.5);
+            leftPost.castShadow = true;
+            scene.add(leftPost);
+
+            const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.8, 6.5, 0.8), pillarMat);
+            rightPost.position.set(7.2, 4.8, -34.5);
+            rightPost.castShadow = true;
+            scene.add(rightPost);
+
+            const topBanner = new THREE.Mesh(
+                new THREE.BoxGeometry(15.6, 1.3, 1.0),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+            );
+            topBanner.position.set(0, 7.6, -34.5);
+            scene.add(topBanner);
+
+            const podium = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.1, 1.4, 1.1, 16),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.4 })
+            );
+            podium.position.set(0, 2.15, -31);
+            podium.castShadow = true;
+            scene.add(podium);
+        }
+
+        function createWorkstationPod(x, z, accentHex) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+
+            const desk = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.85, 1.4),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+            );
+            desk.position.y = 0.425;
+            desk.castShadow = true;
+            desk.receiveShadow = true;
+            group.add(desk);
+
+            const monitor = new THREE.Mesh(
+                new THREE.BoxGeometry(1.3, 0.75, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: accentHex, emissiveIntensity: 0.45 })
+            );
+            monitor.position.set(0, 1.25, 0);
+            monitor.castShadow = true;
+            group.add(monitor);
+
+            scene.add(group);
+        }
+
+        function createServerPillar(x, z) {
+            const rack = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 3.6, 1.6),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 })
+            );
+            rack.position.set(x, 1.8, z);
+            rack.castShadow = true;
+            rack.receiveShadow = true;
+            scene.add(rack);
+
+            const led = new THREE.Mesh(
+                new THREE.BoxGeometry(1.66, 0.18, 1.66),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+            );
+            led.position.set(x, 2.8, z);
+            scene.add(led);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 6. PEMBUATAN AVATAR KARAKTER 3D, BEACON ZONA & PARTIKEL AMBIEN
+        // ----------------------------------------------------------------------------
+        function buildPlayerAvatar() {
+            playerGroup = new THREE.Group();
+            playerGroup.position.copy(playerPhysics.pos);
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.45 });
+            const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+            const visorMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.65,
+                roughness: 0.2
+            });
+
+            // Kepala & Visor AR Developer
+            const head = new THREE.Group();
+            head.position.y = 1.68;
+            const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), skinMat);
+            headMesh.castShadow = true;
+            head.add(headMesh);
+
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.2, 0.22), visorMat);
+            visor.position.set(0, 0.04, 0.24);
+            head.add(visor);
+            playerGroup.add(head);
+
+            // Badan & Ransel Laptop Capstone
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.78, 0.46), hoodieMat);
+            torso.position.y = 1.02;
+            torso.castShadow = true;
+            playerGroup.add(torso);
+
+            const backpack = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.62, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+            );
+            backpack.position.set(0, 1.04, -0.34);
+            backpack.castShadow = true;
+            playerGroup.add(backpack);
+
+            // Lengan Kiri & Kanan
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.66, 0.24), hoodieMat);
+            leftArm.position.set(-0.52, 1.04, 0);
+            leftArm.castShadow = true;
+            playerGroup.add(leftArm);
+
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.66, 0.24), hoodieMat);
+            rightArm.position.set(0.52, 1.04, 0);
+            rightArm.castShadow = true;
+            playerGroup.add(rightArm);
+
+            // Kaki Kiri & Kanan
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.64, 0.28), pantsMat);
+            leftLeg.position.set(-0.2, 0.32, 0);
+            leftLeg.castShadow = true;
+            playerGroup.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.64, 0.28), pantsMat);
+            rightLeg.position.set(0.2, 0.32, 0);
+            rightLeg.castShadow = true;
+            playerGroup.add(rightLeg);
+
+            // Panah Kompas Penunjuk Arah Zona Aktif di Atas Kepala
+            const arrowGeo = new THREE.ConeGeometry(0.24, 0.55, 4);
+            arrowGeo.rotateX(Math.PI / 2);
+            navArrowMesh = new THREE.Mesh(
+                arrowGeo,
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            navArrowMesh.position.set(0, 2.45, 0);
+            playerGroup.add(navArrowMesh);
+
+            // Gelembung Perisai Unit Test Shield
+            shieldBubbleMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(1.35, 24, 24),
+                new THREE.MeshBasicMaterial({
+                    color: 0x06b6d4,
+                    transparent: true,
+                    opacity: 0.26,
+                    wireframe: false
+                })
+            );
+            shieldBubbleMesh.position.y = 1.05;
+            shieldBubbleMesh.visible = false;
+            playerGroup.add(shieldBubbleMesh);
+
+            playerParts = { head, torso, leftArm, rightArm, leftLeg, rightLeg };
+            scene.add(playerGroup);
+        }
+
+        function buildZoneBeacon() {
+            beaconGroup = new THREE.Group();
+
+            const beamMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.2, 1.8, 14, 24, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: 0x3b82f6,
+                    transparent: true,
+                    opacity: 0.14,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+            beamMesh.position.y = 7;
+            beaconGroup.add(beamMesh);
+            beaconGroup.userData.beamMesh = beamMesh;
+
+            beaconRing1 = new THREE.Mesh(
+                new THREE.TorusGeometry(2.3, 0.1, 12, 36),
+                new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+            );
+            beaconRing1.rotation.x = Math.PI / 2;
+            beaconRing1.position.y = 0.2;
+            beaconGroup.add(beaconRing1);
+
+            beaconRing2 = new THREE.Mesh(
+                new THREE.TorusGeometry(1.6, 0.08, 12, 32),
+                new THREE.MeshBasicMaterial({ color: 0x93c5fd })
+            );
+            beaconRing2.rotation.x = Math.PI / 2;
+            beaconRing2.position.y = 1.4;
+            beaconGroup.add(beaconRing2);
+
+            scene.add(beaconGroup);
+        }
+
+        function buildAmbientParticles() {
+            const count = 180;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 76;
+                positions[i * 3 + 1] = 1 + Math.random() * 18;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 76;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0x38bdf8,
+                size: 0.24,
+                transparent: true,
+                opacity: 0.55
+            });
+            ambientParticles = new THREE.Points(geo, mat);
+            scene.add(ambientParticles);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 7. SPAWNER ITEM MISI FASE, RINTANGAN BUG & POWER-UP
+        // ----------------------------------------------------------------------------
+        function clearDynamicEntities() {
+            activeCollectibles.forEach(c => scene.remove(c.mesh));
+            activeCollectibles = [];
+
+            hazards.forEach(h => scene.remove(h.mesh));
+            hazards = [];
+
+            powerUps.forEach(pu => scene.remove(pu.mesh));
+            powerUps = [];
+
+            burstParticles.forEach(bp => scene.remove(bp.mesh));
+            burstParticles = [];
+        }
+
+        function spawnPhaseCollectibles(phaseIdx) {
+            activeCollectibles.forEach(c => scene.remove(c.mesh));
+            activeCollectibles = [];
+
+            const phase = CAPSTONE_PHASES[phaseIdx];
+            if (!phase) return;
+
+            // Pindahkan Beacon ke zona aktif & sesuaikan warna
+            beaconGroup.position.set(phase.zonePos.x, 0, phase.zonePos.z);
+            beaconGroup.userData.beamMesh.material.color.setHex(phase.beaconHex);
+            beaconRing1.material.color.setHex(phase.beaconHex);
+            beaconRing2.material.color.setHex(phase.beaconHex);
+
+            phase.items.forEach((pt, idx) => {
+                const holder = new THREE.Group();
+                holder.position.set(pt.x, pt.y, pt.z);
+
+                let coreGeo;
+                if (phase.itemType === 'requirement') {
+                    coreGeo = new THREE.OctahedronGeometry(0.58, 0);
+                } else if (phase.itemType === 'blueprint') {
+                    coreGeo = new THREE.BoxGeometry(0.82, 0.82, 0.82);
+                } else if (phase.itemType === 'code') {
+                    coreGeo = new THREE.DodecahedronGeometry(0.62, 0);
+                } else if (phase.itemType === 'qa') {
+                    coreGeo = new THREE.IcosahedronGeometry(0.65, 0);
+                } else {
+                    coreGeo = new THREE.TorusKnotGeometry(0.55, 0.18, 48, 8);
+                }
+
+                const coreMat = new THREE.MeshStandardMaterial({
+                    color: phase.beaconHex,
+                    emissive: phase.beaconHex,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.25,
+                    metalness: 0.35
+                });
+                const core = new THREE.Mesh(coreGeo, coreMat);
+                core.castShadow = true;
+                holder.add(core);
+
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.82, 0.05, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                holder.add(ring);
+
+                scene.add(holder);
+                activeCollectibles.push({
+                    mesh: holder,
+                    core,
+                    baseY: pt.y,
+                    offset: idx * 1.1,
+                    collected: false
+                });
+            });
+        }
+
+        function spawnArenaHazardsAndPowerUps() {
+            // Drone Bug Merah berpatroli di sekitar Dev Zone & Jalur Tengah
+            const bugPaths = [
+                { p1: new THREE.Vector3(13, 1.0, -15), p2: new THREE.Vector3(30, 1.0, -15), speed: 6.2 },
+                { p1: new THREE.Vector3(14, 1.0, -22), p2: new THREE.Vector3(29, 1.0, -22), speed: 6.8 },
+                { p1: new THREE.Vector3(-12, 1.0, -10), p2: new THREE.Vector3(12, 1.0, -10), speed: 5.5 },
+                { p1: new THREE.Vector3(14, 1.0, 18), p2: new THREE.Vector3(29, 1.0, 18), speed: 5.8 }
+            ];
+
+            bugPaths.forEach((bp, i) => {
+                const bugGroup = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.55, 16, 16),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xef4444,
+                        emissive: 0xb91c1c,
+                        emissiveIntensity: 0.5,
+                        roughness: 0.3
+                    })
+                );
+                body.castShadow = true;
+                bugGroup.add(body);
+
+                const spikeRing = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.72, 0.08, 8, 16),
+                    new THREE.MeshBasicMaterial({ color: 0xfca5a5 })
+                );
+                spikeRing.rotation.x = Math.PI / 2;
+                bugGroup.add(spikeRing);
+
+                bugGroup.position.copy(bp.p1);
+                scene.add(bugGroup);
+
+                hazards.push({
+                    type: 'bug',
+                    mesh: bugGroup,
+                    p1: bp.p1,
+                    p2: bp.p2,
+                    speed: bp.speed,
+                    progress: (i % 2) * 0.5,
+                    dir: 1,
+                    radius: 0.65
+                });
+            });
+
+            // Scope Creep Spinner (Palang Ungu Berputar)
+            const spinners = [
+                { x: -22, z: 18, halfLen: 3.4, rotSpeed: 1.5 },
+                { x: 22, z: -18, halfLen: 3.6, rotSpeed: -1.75 },
+                { x: 0, z: -16, halfLen: 3.8, rotSpeed: 1.45 }
+            ];
+
+            spinners.forEach(sp => {
+                const spGroup = new THREE.Group();
+                spGroup.position.set(sp.x, 0.85, sp.z);
+
+                const hub = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.42, 0.48, 1.7, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.4 })
+                );
+                spGroup.add(hub);
+
+                const bar = new THREE.Mesh(
+                    new THREE.BoxGeometry(sp.halfLen * 2, 0.32, 0.36),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xc026d3,
+                        emissive: 0x86198f,
+                        emissiveIntensity: 0.45
+                    })
+                );
+                bar.castShadow = true;
+                spGroup.add(bar);
+
+                scene.add(spGroup);
+                hazards.push({
+                    type: 'spinner',
+                    mesh: spGroup,
+                    x: sp.x,
+                    z: sp.z,
+                    halfLen: sp.halfLen,
+                    rotSpeed: sp.rotSpeed
+                });
+            });
+
+            // Power-Ups: Kopi Fokus (speed) & Unit Test Shield (shield)
+            const puDefs = [
+                { x: -10, y: 1.1, z: 12, kind: 'speed', color: 0x22c55e },
+                { x: 10, y: 1.1, z: -8, kind: 'shield', color: 0x06b6d4 },
+                { x: -12, y: 1.1, z: -12, kind: 'speed', color: 0x22c55e },
+                { x: 12, y: 1.1, z: 12, kind: 'shield', color: 0x06b6d4 }
+            ];
+
+            puDefs.forEach(pd => {
+                const puMesh = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.52, 1),
+                    new THREE.MeshStandardMaterial({
+                        color: pd.color,
+                        emissive: pd.color,
+                        emissiveIntensity: 0.5,
+                        roughness: 0.2
+                    })
+                );
+                puMesh.position.set(pd.x, pd.y, pd.z);
+                puMesh.castShadow = true;
+                scene.add(puMesh);
+
+                powerUps.push({
+                    mesh: puMesh,
+                    kind: pd.kind,
+                    baseY: pd.y,
+                    active: true,
+                    respawnTimer: 0
+                });
+            });
+        }
+
+        // ----------------------------------------------------------------------------
+        // 8. PARTIKEL LEDAKAN & NOTIFIKASI TOAST MENGAMBANG
+        // ----------------------------------------------------------------------------
+        function spawnBurst(originPos, colorHex, count = 14) {
+            const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.set(originPos.x, originPos.y + 0.6, originPos.z);
+                scene.add(m);
+
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 2.5 + Math.random() * 5.5;
+                burstParticles.push({
+                    mesh: m,
+                    vel: new THREE.Vector3(Math.cos(angle) * spd, 4 + Math.random() * 5, Math.sin(angle) * spd),
+                    life: 0.55 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function showFloatingToast(text, colorClass = 'text-white') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = `toast-popup fixed left-1/2 top-28 sm:top-32 px-4 py-2 rounded-2xl glass-panel text-xs sm:text-sm font-extrabold shadow-xl ${colorClass}`;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1500);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 9. FISIKA PERGERAKAN PEMAIN, PLATFORM/RAMP & ANIMASI AVATAR
+        // ----------------------------------------------------------------------------
+        function getGroundHeightAt(x, z, currentY) {
+            let highestY = 0;
+            for (let i = 0; i < platforms.length; i++) {
+                const p = platforms[i];
+                const pad = p.isRamp ? 0.15 : 0.35;
+                if (x >= p.minX - pad && x <= p.maxX + pad && z >= p.minZ - pad && z <= p.maxZ + pad) {
+                    if (p.isRamp) {
+                        const coord = p.rampAxis === 'z' ? z : x;
+                        const t = THREE.MathUtils.clamp((coord - p.lowCoord) / (p.highCoord - p.lowCoord), 0, 1);
+                        const rampY = p.lowY + t * (p.topY - p.lowY);
+                        if (currentY >= rampY - 0.55 && rampY > highestY) {
+                            highestY = rampY;
+                        }
+                    } else if (currentY >= p.topY - 0.45 && p.topY > highestY) {
+                        highestY = p.topY;
+                    }
+                }
+            }
+            return highestY;
+        }
+
+        function updatePlayer(dt) {
+            let moveX = 0;
+            let moveZ = 0;
+            if (keys.up) moveZ -= 1;
+            if (keys.down) moveZ += 1;
+            if (keys.left) moveX -= 1;
+            if (keys.right) moveX += 1;
+
+            const speedMult = speedBuffTimer > 0 ? 1.5 : 1.0;
+            const moveSpeed = playerPhysics.baseSpeed * speedMult;
+
+            const inputVec = new THREE.Vector3(moveX, 0, moveZ);
+            const isMoving = inputVec.lengthSq() > 0.001;
+
+            if (isMoving) {
+                inputVec.normalize();
+                inputVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraYawOffset);
+
+                const nextX = THREE.MathUtils.clamp(playerPhysics.pos.x + inputVec.x * moveSpeed * dt, -39.2, 39.2);
+                const nextZ = THREE.MathUtils.clamp(playerPhysics.pos.z + inputVec.z * moveSpeed * dt, -39.2, 39.2);
+
+                // Cek tabrakan dinding samping blok padat yang lebih tinggi dari posisi kaki
+                let blockedX = false;
+                let blockedZ = false;
+                for (let i = 0; i < platforms.length; i++) {
+                    const p = platforms[i];
+                    if (p.isRamp) continue;
+                    if (playerPhysics.pos.y < p.topY - 0.45) {
+                        if (nextX + 0.45 > p.minX && nextX - 0.45 < p.maxX &&
+                            playerPhysics.pos.z + 0.45 > p.minZ && playerPhysics.pos.z - 0.45 < p.maxZ) {
+                            blockedX = true;
+                        }
+                        if (playerPhysics.pos.x + 0.45 > p.minX && playerPhysics.pos.x - 0.45 < p.maxX &&
+                            nextZ + 0.45 > p.minZ && nextZ - 0.45 < p.maxZ) {
+                            blockedZ = true;
+                        }
+                    }
+                }
+
+                if (!blockedX) playerPhysics.pos.x = nextX;
+                if (!blockedZ) playerPhysics.pos.z = nextZ;
+
+                const targetAngle = Math.atan2(inputVec.x, inputVec.z);
+                let angleDiff = targetAngle - playerPhysics.facingAngle;
+                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                playerPhysics.facingAngle += angleDiff * Math.min(1, dt * 14);
+            }
+
+            // Lompat
+            if (keys.jump && playerPhysics.isGrounded) {
+                playerPhysics.vel.y = playerPhysics.jumpForce;
+                playerPhysics.isGrounded = false;
+                sound.playJump();
+            }
+
+            // Gravitasi & Pijakan Platform/Ramp
+            playerPhysics.vel.y -= playerPhysics.gravity * dt;
+            playerPhysics.pos.y += playerPhysics.vel.y * dt;
+
+            const groundY = getGroundHeightAt(playerPhysics.pos.x, playerPhysics.pos.z, playerPhysics.pos.y);
+            if (playerPhysics.pos.y <= groundY) {
+                playerPhysics.pos.y = groundY;
+                playerPhysics.vel.y = 0;
+                playerPhysics.isGrounded = true;
+            } else {
+                playerPhysics.isGrounded = false;
+            }
+
+            // Terapkan Transformasi ke Grup 3D Pemain
+            playerGroup.position.copy(playerPhysics.pos);
+            playerGroup.rotation.y = playerPhysics.facingAngle;
+
+            // Kedipan visual saat kebal sementara setelah terkena bug
+            if (invulnerableTimer > 0) {
+                playerGroup.visible = Math.floor(invulnerableTimer * 16) % 2 === 0;
+            } else {
+                playerGroup.visible = true;
+            }
+
+            // Tampilkan / Sembunyikan Gelembung Perisai
+            shieldBubbleMesh.visible = shieldBuffTimer > 0;
+            if (shieldBubbleMesh.visible) {
+                shieldBubbleMesh.rotation.y += dt * 1.8;
+            }
+
+            // Animasi ayunan tangan & kaki saat berjalan/melompat
+            if (isMoving && playerPhysics.isGrounded) {
+                playerPhysics.walkCycle += dt * (speedBuffTimer > 0 ? 16 : 11);
+                const swing = Math.sin(playerPhysics.walkCycle) * 0.65;
+                playerParts.leftLeg.rotation.x = swing;
+                playerParts.rightLeg.rotation.x = -swing;
+                playerParts.leftArm.rotation.x = -swing * 0.8;
+                playerParts.rightArm.rotation.x = swing * 0.8;
+            } else if (!playerPhysics.isGrounded) {
+                playerParts.leftLeg.rotation.x = 0.35;
+                playerParts.rightLeg.rotation.x = -0.35;
+                playerParts.leftArm.rotation.x = -0.6;
+                playerParts.rightArm.rotation.x = -0.6;
+            } else {
+                playerParts.leftLeg.rotation.x *= 0.8;
+                playerParts.rightLeg.rotation.x *= 0.8;
+                playerParts.leftArm.rotation.x *= 0.8;
+                playerParts.rightArm.rotation.x *= 0.8;
+            }
+
+            // Arahkan Panah Kompas Kuning di atas pemain menuju Beacon Zona Aktif
+            const activePhase = CAPSTONE_PHASES[currentPhaseIndex];
+            if (activePhase && navArrowMesh) {
+                const worldTarget = new THREE.Vector3(
+                    activePhase.zonePos.x,
+                    playerPhysics.pos.y + 2.45,
+                    activePhase.zonePos.z
+                );
+                navArrowMesh.lookAt(worldTarget);
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 10. UPDATE ENTITAS, PROGRES FASE & SOAL STUDI KASUS PER FASE
+        // ----------------------------------------------------------------------------
+        function updateEntities(dt, elapsed) {
+            // Animasi Beacon
+            beaconRing1.rotation.z += dt * 1.4;
+            beaconRing2.rotation.z -= dt * 2.0;
+            beaconRing2.position.y = 1.4 + Math.sin(elapsed * 3) * 0.45;
+
+            // Update Collectibles & Cek Pengambilan
+            const phase = CAPSTONE_PHASES[currentPhaseIndex];
+            activeCollectibles.forEach(c => {
+                if (c.collected) return;
+                c.core.rotation.y += dt * 2.2;
+                c.core.rotation.x += dt * 1.1;
+                c.mesh.position.y = c.baseY + Math.sin(elapsed * 3.2 + c.offset) * 0.22;
+
+                const dx = playerPhysics.pos.x - c.mesh.position.x;
+                const dz = playerPhysics.pos.z - c.mesh.position.z;
+                const dy = (playerPhysics.pos.y + 1.0) - c.mesh.position.y;
+                const dist = Math.hypot(dx, dy, dz);
+
+                if (dist < 1.65) {
+                    c.collected = true;
+                    c.mesh.visible = false;
+                    phaseCollected++;
+                    score += 100;
+                    sound.playCollect();
+                    spawnBurst(c.mesh.position, phase.beaconHex, 16);
+                    showFloatingToast('+100 Poin Milestone!', 'text-amber-300');
+                    updateHUD();
+
+                    if (phaseCollected >= phase.target) {
+                        triggerPhaseQuizCheckpoint(currentPhaseIndex);
+                    }
+                }
+            });
+
+            // Update Power-Ups
+            powerUps.forEach(pu => {
+                if (!pu.active) {
+                    pu.respawnTimer -= dt;
+                    if (pu.respawnTimer <= 0) {
+                        pu.active = true;
+                        pu.mesh.visible = true;
+                    }
+                    return;
+                }
+
+                pu.mesh.rotation.y += dt * 2.5;
+                pu.mesh.position.y = pu.baseY + Math.sin(elapsed * 4) * 0.18;
+
+                const dist = Math.hypot(
+                    playerPhysics.pos.x - pu.mesh.position.x,
+                    (playerPhysics.pos.y + 1.0) - pu.mesh.position.y,
+                    playerPhysics.pos.z - pu.mesh.position.z
+                );
+
+                if (dist < 1.55) {
+                    pu.active = false;
+                    pu.mesh.visible = false;
+                    pu.respawnTimer = 14.0; // Respawn setelah 14 detik
+                    score += 50;
+                    sound.playPowerUp();
+
+                    if (pu.kind === 'speed') {
+                        speedBuffTimer = 8.0;
+                        spawnBurst(pu.mesh.position, 0x22c55e, 14);
+                        showFloatingToast('☕ Kopi Fokus: Kecepatan +50%!', 'text-emerald-300');
+                    } else {
+                        shieldBuffTimer = 12.0;
+                        spawnBurst(pu.mesh.position, 0x06b6d4, 14);
+                        showFloatingToast('🛡️ Unit Test Shield Aktif!', 'text-cyan-300');
+                    }
+                    updateHUD();
+                }
+            });
+
+            // Update Hazards (Drone Bug & Scope Creep Spinner)
+            hazards.forEach(h => {
+                if (h.type === 'bug') {
+                    // Kecepatan bug meningkat sedikit di fase-fase akhir
+                    const speedMult = 1 + currentPhaseIndex * 0.08;
+                    const segLen = h.p1.distanceTo(h.p2);
+                    h.progress += (h.speed * speedMult * dt / segLen) * h.dir;
+                    if (h.progress >= 1) {
+                        h.progress = 1;
+                        h.dir = -1;
+                    } else if (h.progress <= 0) {
+                        h.progress = 0;
+                        h.dir = 1;
+                    }
+                    h.mesh.position.lerpVectors(h.p1, h.p2, h.progress);
+                    h.mesh.position.y = 1.05 + Math.sin(elapsed * 5 + h.progress * 6) * 0.22;
+                    h.mesh.rotation.y += dt * 4;
+
+                    // Deteksi tabrakan dengan pemain
+                    const dist = Math.hypot(
+                        playerPhysics.pos.x - h.mesh.position.x,
+                        (playerPhysics.pos.y + 0.9) - h.mesh.position.y,
+                        playerPhysics.pos.z - h.mesh.position.z
+                    );
+                    if (dist < playerPhysics.radius + h.radius) {
+                        handlePlayerHazardHit('👾 Bug Ditemukan! -1 Integritas');
+                    }
+                } else if (h.type === 'spinner') {
+                    h.mesh.rotation.y += h.rotSpeed * dt;
+                    // Cek jarak titik pemain ke segmen garis palang berputar
+                    if (playerPhysics.pos.y < 1.65) {
+                        const angle = h.mesh.rotation.y;
+                        const cosA = Math.cos(angle);
+                        const sinA = Math.sin(angle);
+                        const relX = playerPhysics.pos.x - h.x;
+                        const relZ = playerPhysics.pos.z - h.z;
+                        // Proyeksi pada sumbu batang
+                        const along = relX * cosA - relZ * sinA;
+                        const perp = Math.abs(relX * sinA + relZ * cosA);
+                        if (Math.abs(along) <= h.halfLen + 0.3 && perp <= 0.75) {
+                            handlePlayerHazardHit('⚠️ Terkena Scope Creep! -1 Integritas');
+                        }
+                    }
+                }
+            });
+
+            // Update Partikel Ledakan
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const bp = burstParticles[i];
+                bp.life -= dt;
+                bp.vel.y -= 14 * dt;
+                bp.mesh.position.addScaledVector(bp.vel, dt);
+                bp.mesh.scale.setScalar(Math.max(0.01, bp.life * 1.4));
+                if (bp.life <= 0) {
+                    scene.remove(bp.mesh);
+                    burstParticles.splice(i, 1);
+                }
+            }
+
+            // Rotasi partikel ambien lembut
+            if (ambientParticles) {
+                ambientParticles.rotation.y += dt * 0.04;
+            }
+        }
+
+        function handlePlayerHazardHit(message) {
+            if (invulnerableTimer > 0) return;
+
+            if (shieldBuffTimer > 0) {
+                shieldBuffTimer = 0;
+                invulnerableTimer = 1.2;
+                sound.playPowerUp();
+                spawnBurst(playerPhysics.pos, 0x06b6d4, 18);
+                showFloatingToast('🛡️ Unit Test Menahan Bug!', 'text-cyan-300');
+                updateHUD();
+                return;
+            }
+
+            hearts = Math.max(0, hearts - 1);
+            invulnerableTimer = 1.6;
+            sound.playHit();
+            spawnBurst(playerPhysics.pos, 0xef4444, 20);
+            showFloatingToast(message, 'text-rose-400');
+
+            playerPhysics.vel.y = 6.5;
+            updateHUD();
+
+            if (hearts <= 0) {
+                endGame(false, 'Integritas Sistem Habis (Terlalu Banyak Bug Kritis)');
+            }
+        }
+
+        /**
+         * Memicu Soal Evaluasi Studi Kasus sesuai Paket NIM Mahasiswa pada setiap Fase (1-5)
+         */
+        function triggerPhaseQuizCheckpoint(phaseIdx) {
+            sound.playPhaseComplete();
+            score += 150; // Bonus penyelesaian pengumpulan item fase
+            updateHUD();
+
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
+            const questionObj = pkg.questions[phaseIdx];
+            activeQuizAnswered = false;
+            activeQuizIsFinalPhase = (phaseIdx >= CAPSTONE_PHASES.length - 1);
+
+            gameState = 'PAUSED_MODAL';
+
+            document.getElementById('quiz-phase-pill').textContent = questionObj.phaseLabel;
+            document.getElementById('quiz-package-pill').textContent = `Paket #${pkg.id}`;
+            document.getElementById('quiz-case-title').textContent = `Studi Kasus: ${pkg.title}`;
+            document.getElementById('quiz-question-text').textContent = questionObj.question;
+
+            const optionsContainer = document.getElementById('quiz-options-container');
+            optionsContainer.innerHTML = '';
+            const letters = ['A', 'B', 'C', 'D'];
+
+            questionObj.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left p-3.5 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/70 transition flex items-start gap-3 cursor-pointer';
+                btn.innerHTML = `
+                    <span class="shrink-0 w-7 h-7 rounded-lg bg-slate-200 text-slate-800 font-mono-tech font-extrabold text-xs flex items-center justify-center mt-0.5">${letters[idx]}</span>
+                    <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">${optText}</span>
+                `;
+                btn.addEventListener('click', () => handleQuizAnswerSelect(idx, questionObj));
+                optionsContainer.appendChild(btn);
+            });
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            feedbackBox.classList.add('hidden');
+
+            const continueBtn = document.getElementById('btn-continue-after-quiz');
+            continueBtn.classList.add('hidden');
+            continueBtn.textContent = activeQuizIsFinalPhase
+                ? 'Lihat Kartu Hasil & Simpan Evaluasi 🏆'
+                : `Lanjutkan ke ${CAPSTONE_PHASES[phaseIdx + 1].badge} ➡️`;
+
+            document.getElementById('decision-modal').classList.remove('hidden');
+        }
+
+        function handleQuizAnswerSelect(selectedIndex, questionObj) {
+            if (activeQuizAnswered) return;
+            activeQuizAnswered = true;
+
+            const isCorrect = selectedIndex === questionObj.correctIndex;
+            const optionButtons = document.getElementById('quiz-options-container').children;
+
+            for (let i = 0; i < optionButtons.length; i++) {
+                const btn = optionButtons[i];
+                btn.disabled = true;
+                btn.classList.remove('hover:border-indigo-500', 'hover:bg-indigo-50/70', 'cursor-pointer');
+
+                if (i === questionObj.correctIndex) {
+                    btn.classList.remove('border-slate-200');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50');
+                    btn.children[0].classList.remove('bg-slate-200', 'text-slate-800');
+                    btn.children[0].classList.add('bg-emerald-600', 'text-white');
+                } else if (i === selectedIndex && !isCorrect) {
+                    btn.classList.remove('border-slate-200');
+                    btn.classList.add('border-rose-500', 'bg-rose-50');
+                    btn.children[0].classList.remove('bg-slate-200', 'text-slate-800');
+                    btn.children[0].classList.add('bg-rose-600', 'text-white');
+                } else {
+                    btn.classList.add('opacity-60');
+                }
+            }
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            const feedbackHeader = document.getElementById('quiz-feedback-header');
+            const feedbackExplanation = document.getElementById('quiz-feedback-explanation');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+
+            if (isCorrect) {
+                quizCorrectCount++;
+                score += 250;
+                // Berikan buff bergantian (Kopi Fokus / Unit Test Shield)
+                if (currentPhaseIndex % 2 === 0) {
+                    speedBuffTimer = 10.0;
+                } else {
+                    shieldBuffTimer = 14.0;
+                }
+                sound.playCorrectAnswer();
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                feedbackHeader.textContent = '✅ Jawaban Benar! (+250 Poin & Buff Aktif)';
+            } else {
+                sound.playWrongAnswer();
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+                feedbackHeader.textContent = '❌ Jawaban Kurang Tepat (+0 Poin)';
+            }
+
+            feedbackExplanation.textContent = `Penjelasan Teknis: ${questionObj.explanation}`;
+            updateHUD();
+
+            document.getElementById('btn-continue-after-quiz').classList.remove('hidden');
+        }
+
+        function continueAfterQuiz() {
+            document.getElementById('decision-modal').classList.add('hidden');
+
+            if (activeQuizIsFinalPhase) {
+                sound.playVictory();
+                endGame(true, 'Sidang Capstone Project Selesai!');
+                return;
+            }
+
+            currentPhaseIndex++;
+            phaseCollected = 0;
+            spawnPhaseCollectibles(currentPhaseIndex);
+            gameState = 'PLAYING';
+            updateHUD();
+            showFloatingToast(`✨ Memasuki ${CAPSTONE_PHASES[currentPhaseIndex].badge}!`, 'text-emerald-300');
+        }
+
+        // ----------------------------------------------------------------------------
+        // 11. KAMERA THIRD-PERSON HALUS & HUD UPDATER
+        // ----------------------------------------------------------------------------
+        function updateCamera(dt) {
+            const baseOffset = new THREE.Vector3(0, 13.5, 18.5);
+            baseOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraYawOffset);
+
+            const desiredPos = playerPhysics.pos.clone().add(baseOffset);
+            camera.position.lerp(desiredPos, 1 - Math.exp(-7.5 * dt));
+
+            const lookTarget = new THREE.Vector3(
+                playerPhysics.pos.x,
+                playerPhysics.pos.y + 1.4,
+                playerPhysics.pos.z - 1.5
+            );
+            camera.lookAt(lookTarget);
+        }
+
+        function formatTime(sec) {
+            const s = Math.max(0, Math.ceil(sec));
+            const mins = Math.floor(s / 60);
+            const secs = s % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function updateHUD() {
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
+            document.getElementById('hud-student-nim').textContent = `NIM: ${currentStudent.nim}`;
+            document.getElementById('hud-student-name').textContent = currentStudent.nama;
+            document.getElementById('hud-package-label').textContent = `Paket #${pkg.id}: ${pkg.title}`;
+            document.getElementById('hud-quiz-score').textContent = `${quizCorrectCount} / 5 Benar`;
+
+            const phase = CAPSTONE_PHASES[currentPhaseIndex];
+            const badgeEl = document.getElementById('hud-phase-badge');
+            badgeEl.textContent = phase.badge;
+            badgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider text-white ${phase.badgeColor}`;
+
+            document.getElementById('hud-phase-title').textContent = phase.title;
+            document.getElementById('hud-phase-desc').textContent = phase.desc;
+            document.getElementById('hud-obj-counter').textContent = `${phaseCollected} / ${phase.target}`;
+
+            const pct = Math.min(100, Math.round((phaseCollected / phase.target) * 100));
+            document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+
+            let heartsStr = '';
+            for (let i = 0; i < MAX_HEARTS; i++) {
+                heartsStr += i < hearts ? '❤️' : '🖤';
+            }
+            document.getElementById('hud-hearts').textContent = heartsStr;
+
+            document.getElementById('hud-score').textContent = score.toLocaleString('id-ID');
+            const timerEl = document.getElementById('hud-timer');
+            timerEl.textContent = formatTime(timeLeft);
+            if (timeLeft <= 25) {
+                timerEl.classList.add('text-rose-400');
+                timerEl.classList.remove('text-white');
+            } else {
+                timerEl.classList.remove('text-rose-400');
+                timerEl.classList.add('text-white');
+            }
+
+            const buffsBox = document.getElementById('hud-buffs');
+            const bSpeed = document.getElementById('buff-speed');
+            const bShield = document.getElementById('buff-shield');
+            if (speedBuffTimer > 0 || shieldBuffTimer > 0) {
+                buffsBox.classList.remove('hidden');
+                bSpeed.classList.toggle('hidden', speedBuffTimer <= 0);
+                bShield.classList.toggle('hidden', shieldBuffTimer <= 0);
+            } else {
+                buffsBox.classList.add('hidden');
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 12. VALIDASI FORMULIR IDENTITAS, SIKLUS START, SIMPAN & EKSPOR DATA
+        // ----------------------------------------------------------------------------
+        function validateAndStartGame() {
+            const nimInput = document.getElementById('input-nim');
+            const namaInput = document.getElementById('input-nama');
+            const errNim = document.getElementById('error-nim');
+            const errNama = document.getElementById('error-nama');
+
+            const nimVal = nimInput.value.trim();
+            const namaVal = namaInput.value.trim();
+
+            let isValid = true;
+
+            if (nimVal.length < 5) {
+                errNim.classList.remove('hidden');
+                nimInput.classList.add('border-rose-500');
+                isValid = false;
+            } else {
+                errNim.classList.add('hidden');
+                nimInput.classList.remove('border-rose-500');
+            }
+
+            if (namaVal.length < 3) {
+                errNama.classList.remove('hidden');
+                namaInput.classList.add('border-rose-500');
+                isValid = false;
+            } else {
+                errNama.classList.add('hidden');
+                namaInput.classList.remove('border-rose-500');
+            }
+
+            if (!isValid) {
+                sound.init();
+                sound.playWrongAnswer();
+                return;
+            }
+
+            currentStudent = {
+                nim: nimVal,
+                nama: namaVal,
+                packageIndex: getDeterministicPackageIndex(nimVal)
+            };
+
+            startGame();
+        }
+
+        function startGame() {
+            sound.init();
+            clearDynamicEntities();
+
+            currentPhaseIndex = 0;
+            phaseCollected = 0;
+            quizCorrectCount = 0;
+            score = 0;
+            hearts = MAX_HEARTS;
+            timeLeft = GAME_DURATION;
+            invulnerableTimer = 0;
+            speedBuffTimer = 0;
+            shieldBuffTimer = 0;
+            cameraYawOffset = 0;
+            lastCompletedRecord = null;
+
+            playerPhysics.pos.set(0, 0, 8);
+            playerPhysics.vel.set(0, 0, 0);
+            playerPhysics.facingAngle = Math.PI;
+            playerPhysics.isGrounded = true;
+
+            spawnPhaseCollectibles(0);
+            spawnArenaHazardsAndPowerUps();
+            updateHUD();
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.add('hidden');
+            document.getElementById('decision-modal').classList.add('hidden');
+            document.getElementById('hud-top').classList.remove('hidden');
+            document.getElementById('touch-controls').classList.remove('hidden');
+
+            gameState = 'PLAYING';
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
+            showFloatingToast(`🚀 Paket #${pkg.id} Aktif! Mulai Fase 1`, 'text-blue-300');
+        }
+
+        function endGame(isVictory, headline) {
+            gameState = 'ENDED';
+            document.getElementById('hud-top').classList.add('hidden');
+            document.getElementById('touch-controls').classList.add('hidden');
+
+            const elapsedSeconds = Math.max(1, Math.round(GAME_DURATION - timeLeft));
+            const durationStr = formatTime(elapsedSeconds);
+            const timeBonus = isVictory ? Math.floor(timeLeft) * 4 : 0;
+            const finalScore = score + timeBonus;
+
+            // Kalkulasi Nilai Akhir (0-100) & Grade Akademik (A, AB, B, BC, C, D)
+            // Bobot: 50% Jawaban Studi Kasus (5 soal), 30% Pencapaian Milestone & Skor, 20% Integritas & Waktu
+            const quizPct = (quizCorrectCount / 5) * 50;
+            const milestonePct = Math.min(30, (finalScore / 2600) * 30);
+            const integrityPct = (hearts / MAX_HEARTS) * 15 + (isVictory ? 5 : 0);
+            const numericScore = Math.min(100, Math.round(quizPct + milestonePct + integrityPct));
+
+            let grade = 'D';
+            let predicate = 'Belum Lulus (Perlu Mengulang Evaluasi)';
+            let pillClass = 'bg-rose-600 text-white';
+
+            if (isVictory && numericScore >= 85) {
+                grade = 'A';
+                predicate = 'Lulus Sangat Memuaskan (Cum Laude)';
+                pillClass = 'bg-emerald-600 text-white';
+            } else if (isVictory && numericScore >= 78) {
+                grade = 'AB';
+                predicate = 'Lulus Sangat Baik';
+                pillClass = 'bg-teal-600 text-white';
+            } else if (isVictory && numericScore >= 70) {
+                grade = 'B';
+                predicate = 'Lulus Baik';
+                pillClass = 'bg-blue-600 text-white';
+            } else if (isVictory && numericScore >= 62) {
+                grade = 'BC';
+                predicate = 'Lulus Cukup Baik';
+                pillClass = 'bg-indigo-600 text-white';
+            } else if (isVictory) {
+                grade = 'C';
+                predicate = 'Lulus Cukup';
+                pillClass = 'bg-amber-600 text-white';
+            }
+
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
+            const timestampStr = getFormattedIndonesiaTimestamp(new Date());
+
+            // Buat objek rekaman hasil lengkap & simpan ke localStorage
+            const record = {
+                timestamp: timestampStr,
+                nim: currentStudent.nim,
+                nama: currentStudent.nama,
+                paketNo: pkg.id,
+                paketJudul: pkg.title,
+                skor: finalScore,
+                benar: `${quizCorrectCount}/5`,
+                durasi: durationStr,
+                nilaiAngka: numericScore,
+                grade: grade,
+                status: predicate,
+                syncedToSheet: false
+            };
+            lastCompletedRecord = record;
+            const savedOk = saveRecordToStorage(record);
+
+            // Kirim otomatis ke Google Spreadsheet jika Webhook URL sudah dikonfigurasi
+            sendRecordToGoogleSheet(record, false);
+
+            // Perbarui Tampilan Layar Akhir
+            const endBadge = document.getElementById('end-badge');
+            endBadge.textContent = isVictory ? '🏆 Sidang Capstone Selesai!' : '⏰ Simulasi Berakhir';
+            endBadge.className = `px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+                isVictory ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+            }`;
+
+            document.getElementById('end-saved-indicator').textContent = savedOk
+                ? '✅ Tersimpan Otomatis ke Riwayat'
+                : '⚠️ Gagal Menyimpan ke Storage';
+
+            document.getElementById('end-title').textContent = headline;
+            document.getElementById('end-subtitle').textContent = isVictory
+                ? `Selamat ${currentStudent.nama}! Seluruh fase selesai dengan bonus waktu +${timeBonus} poin.`
+                : 'Waktu atau integritas sistem habis. Anda tetap dapat melihat rekap nilai & mengulang evaluasi.';
+
+            document.getElementById('res-student-identity').textContent = `${currentStudent.nama} (${currentStudent.nim})`;
+            document.getElementById('res-timestamp').textContent = timestampStr;
+            document.getElementById('res-package-info').textContent = `Paket #${pkg.id} — ${pkg.title}`;
+
+            const gradePill = document.getElementById('rubric-grade-pill');
+            gradePill.textContent = `Grade: ${grade} (${numericScore})`;
+            gradePill.className = `px-3 py-1 rounded-lg text-sm font-extrabold ${pillClass}`;
+
+            document.getElementById('rubric-score').textContent = `${finalScore.toLocaleString('id-ID')} Poin`;
+            document.getElementById('rubric-quiz-correct').textContent = `${quizCorrectCount} / 5 Benar`;
+            document.getElementById('rubric-duration').textContent = durationStr;
+            document.getElementById('rubric-quality').textContent = `${hearts}/${MAX_HEARTS} Integritas`;
+            document.getElementById('rubric-predicate').textContent = predicate;
+
+            document.getElementById('end-screen').classList.remove('hidden');
+        }
+
+        // ----------------------------------------------------------------------------
+        // 13. MODAL RIWAYAT NILAI, EKSPOR CSV & UNDUH BUKTI INDIVIDU
+        // ----------------------------------------------------------------------------
+        function openHistoryModal() {
+            const records = loadSavedRecords();
+            updateHistoryBadge();
+
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+
+            if (records.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-8 px-4 text-center text-slate-400 font-medium">
+                            Belum ada data hasil evaluasi Capstone yang tersimpan. Silakan mulai permainan terlebih dahulu!
+                        </td>
+                    </tr>
+                `;
+            } else {
+                records.forEach((rec, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50 transition';
+                    const syncBadge = rec.syncedToSheet
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">✅ Terkirim</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Lokal</span>';
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3 font-mono-tech text-slate-500">${idx + 1}</td>
+                        <td class="py-2.5 px-3 font-mono-tech text-slate-700 whitespace-nowrap">${rec.timestamp}</td>
+                        <td class="py-2.5 px-3 font-mono-tech font-bold text-slate-900">${escapeHtml(rec.nim)}</td>
+                        <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(rec.nama)}</td>
+                        <td class="py-2.5 px-3 text-slate-600 max-w-[220px] truncate" title="Paket #${rec.paketNo}: ${escapeHtml(rec.paketJudul)}">Paket #${rec.paketNo}: ${escapeHtml(rec.paketJudul)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono-tech font-extrabold text-amber-600">${Number(rec.skor).toLocaleString('id-ID')}</td>
+                        <td class="py-2.5 px-3 text-center font-mono-tech font-bold text-indigo-700">${rec.benar}</td>
+                        <td class="py-2.5 px-3 text-center font-mono-tech text-slate-600">${rec.durasi}</td>
+                        <td class="py-2.5 px-3 text-center">
+                            <span class="px-2 py-0.5 rounded-md font-extrabold text-[11px] ${
+                                rec.grade === 'A' || rec.grade === 'AB'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : rec.grade === 'B' || rec.grade === 'BC'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-rose-100 text-rose-800'
+                            }">${rec.grade}</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-center whitespace-nowrap">${syncBadge}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Reset status tombol hapus riwayat
+            const clearBtn = document.getElementById('btn-clear-history');
+            clearBtn.dataset.confirmStep = '0';
+            clearBtn.innerHTML = '<span>🗑️ Hapus Riwayat</span>';
+
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function triggerFileDownload(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function exportRecordsToCSV(recordsArray, filename) {
+            if (!recordsArray || recordsArray.length === 0) {
+                showFloatingToast('⚠️ Tidak ada data untuk diekspor', 'text-amber-300');
+                return;
+            }
+            const headers = [
+                'No',
+                'Tanggal dan Waktu (WIB)',
+                'NIM',
+                'Nama Lengkap',
+                'Nomor Paket',
+                'Judul Paket Studi Kasus',
+                'Skor Total',
+                'Jawaban Benar',
+                'Durasi Pengerjaan',
+                'Nilai Angka',
+                'Grade Huruf',
+                'Status Kelulusan'
+            ];
+
+            const csvRows = [headers.join(',')];
+            recordsArray.forEach((r, idx) => {
+                const row = [
+                    idx + 1,
+                    `"${String(r.timestamp).replace(/"/g, '""')}"`,
+                    `"${String(r.nim).replace(/"/g, '""')}"`,
+                    `"${String(r.nama).replace(/"/g, '""')}"`,
+                    r.paketNo,
+                    `"${String(r.paketJudul).replace(/"/g, '""')}"`,
+                    r.skor,
+                    `"${r.benar}"`,
+                    `"${r.durasi}"`,
+                    r.nilaiAngka || '',
+                    `"${r.grade}"`,
+                    `"${String(r.status).replace(/"/g, '""')}"`
+                ];
+                csvRows.push(row.join(','));
+            });
+
+            // Tambahkan BOM UTF-8 agar karakter terbaca rapi di Microsoft Excel
+            const csvString = '\uFEFF' + csvRows.join('\n');
+            triggerFileDownload(filename, csvString, 'text/csv;charset=utf-8;');
+            showFloatingToast('📥 File CSV Berhasil Diunduh!', 'text-emerald-300');
+        }
+
+        function downloadIndividualTxtReceipt() {
+            if (!lastCompletedRecord) return;
+            const r = lastCompletedRecord;
+            const lines = [
+                '====================================================================',
+                '        BUKTI HASIL EVALUASI CAPSTONE PROJECT (CAPSTONE QUEST 3D)    ',
+                '====================================================================',
+                `Tanggal & Waktu Tercatat : ${r.timestamp}`,
+                `NIM                      : ${r.nim}`,
+                `Nama Lengkap             : ${r.nama}`,
+                `Paket Studi Kasus        : Paket #${r.paketNo} - ${r.paketJudul}`,
+                '--------------------------------------------------------------------',
+                `Skor Total               : ${r.skor} Poin`,
+                `Jawaban Studi Kasus      : ${r.benar} Benar`,
+                `Durasi Pengerjaan        : ${r.durasi}`,
+                `Nilai Akhir & Grade      : ${r.nilaiAngka} / 100 (Grade: ${r.grade})`,
+                `Status Kelulusan Rubrik  : ${r.status}`,
+                '====================================================================',
+                'Dokumen ini dibuat secara otomatis oleh sistem CAPSTONE QUEST 3D.'
+            ];
+            const safeNim = r.nim.replace(/[^a-zA-Z0-9_-]/g, '_');
+            triggerFileDownload(`Bukti_Capstone_${safeNim}.txt`, lines.join('\n'), 'text/plain;charset=utf-8;');
+            showFloatingToast('📄 Bukti Hasil (.TXT) Diunduh!', 'text-cyan-300');
+        }
+
+        // ----------------------------------------------------------------------------
+        // 14. INPUT KEYBOARD, FORM PREVIEW NIM, MOUSE ORBIT & VIRTUAL TOUCH D-PAD
+        // ----------------------------------------------------------------------------
+        function setupInputListeners() {
+            // Live Preview Paket Studi Kasus saat mahasiswa mengetikkan NIM
+            const nimInput = document.getElementById('input-nim');
+            nimInput.addEventListener('input', () => {
+                const val = nimInput.value.trim();
+                const titleEl = document.getElementById('preview-package-title');
+                const badgeEl = document.getElementById('preview-package-badge');
+                if (val.length >= 1) {
+                    const pkgIdx = getDeterministicPackageIndex(val);
+                    const pkg = CAPSTONE_CASE_PACKAGES[pkgIdx];
+                    titleEl.textContent = pkg.title;
+                    badgeEl.textContent = `Paket #${pkg.id}`;
+                } else {
+                    titleEl.textContent = 'Masukkan NIM Anda untuk melihat paket studi kasus...';
+                    badgeEl.textContent = 'Paket #?';
+                }
+            });
+
+            // Toggle Info Sistem Paket NIM
+            document.getElementById('btn-toggle-nim-info').addEventListener('click', () => {
+                document.getElementById('nim-info-box').classList.toggle('hidden');
+            });
+
+            // Submit Form Identitas
+            document.getElementById('student-registration-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                validateAndStartGame();
+            });
+            document.getElementById('btn-start-game').addEventListener('click', validateAndStartGame);
+
+            // Tombol Lanjutkan Setelah Menjawab Soal Fase
+            document.getElementById('btn-continue-after-quiz').addEventListener('click', continueAfterQuiz);
+
+            // Tombol Layar Akhir & Riwayat Nilai
+            document.getElementById('btn-play-again').addEventListener('click', () => {
+                document.getElementById('end-screen').classList.add('hidden');
+                document.getElementById('start-screen').classList.remove('hidden');
+                gameState = 'START';
+            });
+
+            document.getElementById('btn-open-history-start').addEventListener('click', openHistoryModal);
+            document.getElementById('btn-open-history-end').addEventListener('click', openHistoryModal);
+            document.getElementById('btn-close-history').addEventListener('click', () => {
+                document.getElementById('history-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-export-all-csv').addEventListener('click', () => {
+                const records = loadSavedRecords();
+                const dateTag = new Date().toISOString().slice(0, 10);
+                exportRecordsToCSV(records, `Rekap_Nilai_Capstone_${dateTag}.csv`);
+            });
+
+            document.getElementById('btn-download-txt').addEventListener('click', downloadIndividualTxtReceipt);
+            document.getElementById('btn-download-single-csv').addEventListener('click', () => {
+                if (!lastCompletedRecord) return;
+                const safeNim = lastCompletedRecord.nim.replace(/[^a-zA-Z0-9_-]/g, '_');
+                exportRecordsToCSV([lastCompletedRecord], `Hasil_Capstone_${safeNim}.csv`);
+            });
+
+            // Kontrol Google Spreadsheet (Salin Baris, Kirim Ulang, Setup Modal & Uji Tes)
+            document.getElementById('btn-copy-sheet-row').addEventListener('click', () => {
+                copyRecordAsSpreadsheetRow(lastCompletedRecord);
+            });
+
+            document.getElementById('btn-retry-gsheet-send').addEventListener('click', async () => {
+                if (!lastCompletedRecord) return;
+                const ok = await sendRecordToGoogleSheet(lastCompletedRecord, false);
+                if (ok) {
+                    showFloatingToast('✅ Berhasil dikirim ke Google Spreadsheet!', 'text-emerald-300');
+                } else {
+                    document.getElementById('gsheet-setup-modal').classList.remove('hidden');
+                }
+            });
+
+            const openGSheetSetup = () => {
+                document.getElementById('input-gsheet-webhook').value = getGSheetWebhookUrl();
+                updateGSheetConnectionBadges();
+                document.getElementById('gsheet-setup-modal').classList.remove('hidden');
+            };
+            document.getElementById('btn-open-gsheet-setup-start').addEventListener('click', openGSheetSetup);
+            document.getElementById('btn-open-gsheet-setup-end').addEventListener('click', openGSheetSetup);
+            document.getElementById('btn-close-gsheet-setup').addEventListener('click', () => {
+                document.getElementById('gsheet-setup-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-copy-apps-script').addEventListener('click', () => {
+                const codeStr = document.getElementById('apps-script-code-box').value;
+                copyTextToClipboard(codeStr, '📋 Kode Apps Script berhasil disalin!');
+            });
+
+            document.getElementById('btn-save-gsheet-webhook').addEventListener('click', () => {
+                const urlVal = document.getElementById('input-gsheet-webhook').value.trim();
+                saveGSheetWebhookUrl(urlVal);
+                showFloatingToast('💾 Konfigurasi Webhook Google Sheet disimpan!', 'text-emerald-300');
+            });
+
+            document.getElementById('btn-test-gsheet-webhook').addEventListener('click', async () => {
+                const urlVal = document.getElementById('input-gsheet-webhook').value.trim();
+                if (!urlVal.startsWith('https://script.google.com/')) {
+                    document.getElementById('gsheet-setup-feedback').textContent = '❌ Masukkan URL Web App Apps Script yang valid terlebih dahulu.';
+                    return;
+                }
+                saveGSheetWebhookUrl(urlVal);
+                const testRecord = {
+                    timestamp: getFormattedIndonesiaTimestamp(new Date()),
+                    nim: 'TEST-00001',
+                    nama: 'Uji Koneksi Capstone Quest 3D',
+                    paketNo: 1,
+                    paketJudul: 'Tes Sinkronisasi Spreadsheet',
+                    skor: 1500,
+                    benar: '5/5',
+                    durasi: '01:30',
+                    nilaiAngka: 95,
+                    grade: 'A',
+                    status: 'Tes Koneksi Berhasil'
+                };
+                document.getElementById('gsheet-setup-feedback').textContent = '⏳ Mengirim baris uji coba ke Google Spreadsheet...';
+                const sent = await sendRecordToGoogleSheet(testRecord, true);
+                document.getElementById('gsheet-setup-feedback').textContent = sent
+                    ? '✅ Baris uji coba terkirim! Silakan periksa tab pertama Google Spreadsheet Anda.'
+                    : '❌ Gagal mengirim baris uji coba. Periksa izin akses Web App (Anyone).';
+            });
+
+            document.getElementById('btn-sync-all-gsheet').addEventListener('click', async () => {
+                const webhookUrl = getGSheetWebhookUrl();
+                if (!webhookUrl) {
+                    openGSheetSetup();
+                    return;
+                }
+                const records = loadSavedRecords();
+                const unsynced = records.filter(r => !r.syncedToSheet);
+                if (unsynced.length === 0) {
+                    showFloatingToast('✅ Semua data riwayat sudah tersinkron ke Sheet!', 'text-emerald-300');
+                    return;
+                }
+                showFloatingToast(`⏳ Mengirim ${unsynced.length} data ke Google Sheet...`, 'text-cyan-300');
+                for (let i = 0; i < unsynced.length; i++) {
+                    await sendRecordToGoogleSheet(unsynced[i], true);
+                }
+                openHistoryModal();
+                showFloatingToast(`✅ ${unsynced.length} data berhasil dikirim ke Sheet!`, 'text-emerald-300');
+            });
+
+            updateGSheetConnectionBadges();
+
+            // Konfirmasi 2-tahap tanpa window.confirm() untuk Hapus Riwayat
+            const clearHistoryBtn = document.getElementById('btn-clear-history');
+            clearHistoryBtn.addEventListener('click', () => {
+                if (clearHistoryBtn.dataset.confirmStep !== '1') {
+                    clearHistoryBtn.dataset.confirmStep = '1';
+                    clearHistoryBtn.innerHTML = '<span>⚠️ Klik Lagi untuk Konfirmasi Hapus Semua</span>';
+                } else {
+                    localStorage.removeItem(STORAGE_KEY);
+                    clearHistoryBtn.dataset.confirmStep = '0';
+                    clearHistoryBtn.innerHTML = '<span>🗑️ Hapus Riwayat</span>';
+                    openHistoryModal();
+                    showFloatingToast('🗑️ Seluruh Riwayat Berhasil Dihapus', 'text-rose-300');
+                }
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                    if (gameState === 'PLAYING') e.preventDefault();
+                }
+                if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = true;
+                if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = true;
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+                if (e.code === 'Space') keys.jump = true;
+                if (e.code === 'KeyR' && gameState === 'PLAYING') {
+                    resetPlayerPosition();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = false;
+                if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+                if (e.code === 'Space') keys.jump = false;
+            });
+
+            // Putar kamera dengan drag mouse pada canvas
+            const canvas = document.getElementById('game-canvas');
+            canvas.addEventListener('mousedown', (e) => {
+                isDraggingCamera = true;
+                prevMouseX = e.clientX;
+            });
+            window.addEventListener('mouseup', () => {
+                isDraggingCamera = false;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCamera || gameState !== 'PLAYING') return;
+                const deltaX = e.clientX - prevMouseX;
+                prevMouseX = e.clientX;
+                cameraYawOffset -= deltaX * 0.0065;
+            });
+
+            // Tombol Virtual D-Pad
+            function bindControlBtn(btnId, keyName) {
+                const btn = document.getElementById(btnId);
+                const press = (e) => {
+                    e.preventDefault();
+                    keys[keyName] = true;
+                    btn.classList.add('active');
+                };
+                const release = (e) => {
+                    e.preventDefault();
+                    keys[keyName] = false;
+                    btn.classList.remove('active');
+                };
+                btn.addEventListener('touchstart', press, { passive: false });
+                btn.addEventListener('touchend', release, { passive: false });
+                btn.addEventListener('touchcancel', release, { passive: false });
+                btn.addEventListener('mousedown', press);
+                btn.addEventListener('mouseup', release);
+                btn.addEventListener('mouseleave', release);
+            }
+
+            bindControlBtn('btn-up', 'up');
+            bindControlBtn('btn-down', 'down');
+            bindControlBtn('btn-left', 'left');
+            bindControlBtn('btn-right', 'right');
+            bindControlBtn('btn-jump', 'jump');
+
+            document.getElementById('btn-reset-pos').addEventListener('click', resetPlayerPosition);
+            document.getElementById('btn-mute').addEventListener('click', () => {
+                sound.init();
+                const isMuted = sound.toggleMute();
+                document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+            });
+        }
+
+        function resetPlayerPosition() {
+            playerPhysics.pos.set(0, 0, 8);
+            playerPhysics.vel.set(0, 0, 0);
+            cameraYawOffset = 0;
+            showFloatingToast('🔄 Posisi & Kamera Direset ke Plaza Tengah', 'text-slate-200');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 15. MAIN ANIMATION LOOP (60 FPS)
+        // ----------------------------------------------------------------------------
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            if (gameState === 'PLAYING') {
+                // Hitung mundur timer & buff
+                timeLeft -= dt;
+                if (invulnerableTimer > 0) invulnerableTimer = Math.max(0, invulnerableTimer - dt);
+                if (speedBuffTimer > 0) speedBuffTimer = Math.max(0, speedBuffTimer - dt);
+                if (shieldBuffTimer > 0) shieldBuffTimer = Math.max(0, shieldBuffTimer - dt);
+
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    updateHUD();
+                    endGame(false, 'Waktu Deadline Capstone Habis!');
+                } else {
+                    updatePlayer(dt);
+                    updateEntities(dt, elapsed);
+                    updateCamera(dt);
+                    updateHUD();
+                }
+            } else if (gameState === 'START') {
+                // Kamera berputar sinematik mengelilingi Campus Arena di layar awal
+                const camAngle = elapsed * 0.22;
+                camera.position.set(Math.sin(camAngle) * 34, 18, Math.cos(camAngle) * 34);
+                camera.lookAt(0, 2, -6);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Jalankan inisialisasi setelah seluruh halaman termuat
+        window.onload = function () {
+            initThree();
+            animate();
+        };
+    </script>
+</body>
+</html>
