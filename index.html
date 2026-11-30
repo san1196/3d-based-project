@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>CAPSTONE QUEST 3D: Simulasi & Evaluasi Capstone Project</title>
     <!-- Tailwind CSS untuk antarmuka HUD modern & responsif -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -15,42 +15,52 @@
             box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input, textarea {
+            user-select: text;
+            -webkit-user-select: text;
         }
         body, html {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
+            height: 100dvh;
             overflow: hidden;
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #0f172a;
+            overscroll-behavior: none;
         }
         #game-canvas {
+            position: fixed;
+            inset: 0;
             display: block;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
             touch-action: none;
         }
         .font-mono-tech {
             font-family: 'JetBrains Mono', monospace;
         }
         .glass-panel {
-            background: rgba(15, 23, 42, 0.78);
+            background: rgba(15, 23, 42, 0.80);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
         }
         .glass-card-light {
-            background: rgba(255, 255, 255, 0.94);
+            background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(226, 232, 240, 0.9);
+            border: 1px solid rgba(226, 232, 240, 0.92);
             box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
         }
         @keyframes pulseGlow {
             0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
-            50% { transform: scale(1.03); box-shadow: 0 0 20px 4px rgba(59, 130, 246, 0.35); }
+            50% { transform: scale(1.02); box-shadow: 0 0 20px 4px rgba(59, 130, 246, 0.35); }
         }
         .btn-pulse {
             animation: pulseGlow 2.4s infinite ease-in-out;
@@ -65,13 +75,15 @@
             pointer-events: none;
         }
         .dpad-btn {
-            background: rgba(15, 23, 42, 0.65);
-            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.72);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
             backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            touch-action: none;
             transition: transform 0.08s ease, background-color 0.08s ease;
         }
         .dpad-btn:active, .dpad-btn.active {
-            background: rgba(59, 130, 246, 0.85);
+            background: rgba(59, 130, 246, 0.88);
             transform: scale(0.92);
             border-color: #93c5fd;
         }
@@ -86,82 +98,82 @@
     <div id="toast-container" class="fixed inset-0 pointer-events-none z-30 overflow-hidden"></div>
 
     <!-- HUD ATAS (Tampil saat bermain) -->
-    <header id="hud-top" class="hidden fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
-        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+    <header id="hud-top" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-1.5 sm:gap-2">
             <!-- Baris Identitas Mahasiswa & Paket Studi Kasus Aktif -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
-                <div class="glass-panel rounded-2xl px-3.5 py-1.5 flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pointer-events-auto">
+                <div class="glass-panel rounded-2xl px-3 py-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
                     <span class="px-2 py-0.5 rounded-md bg-indigo-600/90 text-white font-mono-tech font-bold" id="hud-student-nim">NIM: -</span>
-                    <span class="font-bold text-white truncate max-w-[160px] sm:max-w-[240px]" id="hud-student-name">Mahasiswa</span>
+                    <span class="font-bold text-white truncate max-w-[120px] sm:max-w-[220px]" id="hud-student-name">Mahasiswa</span>
                     <span class="text-slate-400 hidden sm:inline">|</span>
-                    <span class="text-cyan-300 font-semibold truncate max-w-[240px] sm:max-w-[380px]" id="hud-package-label">Paket 1: Sistem Informasi Akademik</span>
+                    <span class="text-cyan-300 font-semibold truncate max-w-[180px] sm:max-w-[360px]" id="hud-package-label">Paket #1</span>
                 </div>
-                <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2 text-xs">
-                    <span class="text-slate-400">Evaluasi Studi Kasus:</span>
+                <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-1.5 text-[11px] sm:text-xs">
+                    <span class="text-slate-400 hidden sm:inline">Evaluasi:</span>
                     <span id="hud-quiz-score" class="font-mono-tech font-extrabold text-emerald-400">0 / 25 Benar</span>
                 </div>
             </div>
 
-            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-1.5 sm:gap-2">
                 <!-- Kartu Fase & Progres Misi -->
-                <div class="glass-panel rounded-2xl px-4 py-2.5 flex-1 max-w-2xl pointer-events-auto">
-                    <div class="flex items-center justify-between gap-2 mb-1.5">
-                        <div class="flex items-center gap-2">
-                            <span id="hud-phase-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-600 text-white">
+                <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex-1 max-w-2xl pointer-events-auto">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="hud-phase-badge" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider bg-blue-600 text-white">
                                 Fase 1/5
                             </span>
-                            <h2 id="hud-phase-title" class="text-sm sm:text-base font-extrabold text-white truncate">
+                            <h2 id="hud-phase-title" class="text-xs sm:text-base font-extrabold text-white truncate">
                                 Analisis Kebutuhan (Requirements)
                             </h2>
                         </div>
-                        <span id="hud-obj-counter" class="font-mono-tech text-xs sm:text-sm font-bold text-cyan-300 bg-slate-800/80 px-2.5 py-0.5 rounded-lg border border-cyan-500/30">
+                        <span id="hud-obj-counter" class="shrink-0 font-mono-tech text-xs sm:text-sm font-bold text-cyan-300 bg-slate-800/80 px-2 py-0.5 rounded-lg border border-cyan-500/30">
                             0 / 4
                         </span>
                     </div>
-                    <p id="hud-phase-desc" class="text-xs text-slate-300 mb-2 truncate">
-                        Kumpulkan 4 Data Kebutuhan di Stakeholder Lounge!
+                    <p id="hud-phase-desc" class="text-[11px] sm:text-xs text-slate-300 mb-1.5 truncate">
+                        Kumpulkan 4 Data Kebutuhan biru di Stakeholder Lounge!
                     </p>
                     <!-- Progress Bar Fase -->
-                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="w-full h-1.5 sm:h-2 bg-slate-800 rounded-full overflow-hidden">
                         <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
                     </div>
                 </div>
 
                 <!-- Panel Statistik: Stamina/Integritas, Skor, Buff, Timer & Audio -->
-                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 pointer-events-auto">
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 pointer-events-auto">
                     <!-- Status Buff Aktif -->
-                    <div id="hud-buffs" class="hidden glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 text-xs font-bold">
-                        <span id="buff-speed" class="hidden text-emerald-300 flex items-center gap-1">☕ Fokus Cepat</span>
-                        <span id="buff-shield" class="hidden text-cyan-300 flex items-center gap-1">🛡️ Unit Test Shield</span>
+                    <div id="hud-buffs" class="hidden glass-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-2 text-[11px] font-bold">
+                        <span id="buff-speed" class="hidden text-emerald-300 flex items-center gap-1">☕ Fokus</span>
+                        <span id="buff-shield" class="hidden text-cyan-300 flex items-center gap-1">🛡️ Shield</span>
                     </div>
 
                     <!-- Integritas Sistem (Hearts) -->
-                    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-1.5" title="Integritas & Stamina Tim">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase hidden sm:inline mr-1">Integritas</span>
-                        <div id="hud-hearts" class="flex items-center gap-1 text-base sm:text-lg">
+                    <div class="glass-panel rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1" title="Integritas & Stamina Tim">
+                        <span class="text-[10px] font-semibold text-slate-400 uppercase hidden md:inline mr-1">Integritas</span>
+                        <div id="hud-hearts" class="flex items-center gap-0.5 text-sm sm:text-lg">
                             <span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
                         </div>
                     </div>
 
                     <!-- Skor -->
-                    <div class="glass-panel rounded-2xl px-3.5 py-2 text-center min-w-[84px]">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Skor</div>
-                        <div id="hud-score" class="font-mono-tech text-sm sm:text-base font-extrabold text-amber-400">0</div>
+                    <div class="glass-panel rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-center min-w-[68px] sm:min-w-[84px]">
+                        <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400">Skor</div>
+                        <div id="hud-score" class="font-mono-tech text-xs sm:text-base font-extrabold text-amber-400">0</div>
                     </div>
 
-                    <!-- Timer Hitung Mundur -->
-                    <div class="glass-panel rounded-2xl px-3.5 py-2 text-center min-w-[84px]">
-                        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Deadline</div>
-                        <div id="hud-timer" class="font-mono-tech text-sm sm:text-base font-extrabold text-white">08:00</div>
+                    <!-- Timer Hitung Mundur (Maksimal 5 Menit) -->
+                    <div class="glass-panel rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-center min-w-[68px] sm:min-w-[84px]">
+                        <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-400">Deadline</div>
+                        <div id="hud-timer" class="font-mono-tech text-xs sm:text-base font-extrabold text-white">05:00</div>
                     </div>
 
                     <!-- Tombol Reset Posisi & Mute -->
-                    <div class="flex items-center gap-1.5">
-                        <button id="btn-reset-pos" title="Reset Posisi Karakter (Tombol R)" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2.5 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                    <div class="flex items-center gap-1 sm:gap-1.5">
+                        <button id="btn-reset-pos" title="Reset Posisi Karakter (Tombol R)" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2 sm:p-2.5 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
                             <span>🔄</span>
                             <span class="hidden md:inline">Reset (R)</span>
                         </button>
-                        <button id="btn-mute" title="Suara Aktif / Bisu" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2.5 text-base cursor-pointer">
+                        <button id="btn-mute" title="Suara Aktif / Bisu" class="glass-panel hover:bg-slate-800 active:scale-95 transition rounded-2xl p-2 sm:p-2.5 text-sm sm:text-base cursor-pointer">
                             🔊
                         </button>
                     </div>
@@ -171,18 +183,25 @@
     </header>
 
     <!-- KONTROL VIRTUAL LAYAR SENTUH / MOUSE (Bawah) -->
-    <div id="touch-controls" class="hidden fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none">
+    <div id="touch-controls" class="hidden fixed bottom-4 sm:bottom-5 left-3.5 right-3.5 sm:left-6 sm:right-6 z-20 flex items-end justify-between pointer-events-none">
         <!-- D-Pad Kiri -->
-        <div class="relative w-36 h-36 sm:w-40 sm:h-40 pointer-events-auto opacity-85 hover:opacity-100 transition-opacity">
-            <button id="btn-up" aria-label="Maju" class="dpad-btn absolute top-0 left-1/2 -translate-x-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▲</button>
-            <button id="btn-down" aria-label="Mundur" class="dpad-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▼</button>
-            <button id="btn-left" aria-label="Kiri" class="dpad-btn absolute left-0 top-1/2 -translate-y-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">◀</button>
-            <button id="btn-right" aria-label="Kanan" class="dpad-btn absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg">▶</button>
+        <div id="dpad-pad-area" class="relative w-32 h-32 sm:w-40 sm:h-40 pointer-events-auto opacity-90 hover:opacity-100 transition-opacity">
+            <button type="button" id="btn-up" aria-label="Maju" class="dpad-btn absolute top-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl font-bold shadow-lg">▲</button>
+            <button type="button" id="btn-down" aria-label="Mundur" class="dpad-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl font-bold shadow-lg">▼</button>
+            <button type="button" id="btn-left" aria-label="Kiri" class="dpad-btn absolute left-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl font-bold shadow-lg">◀</button>
+            <button type="button" id="btn-right" aria-label="Kanan" class="dpad-btn absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-lg sm:text-xl font-bold shadow-lg">▶</button>
+        </div>
+
+        <!-- Petunjuk Singkat Gestur Kamera -->
+        <div class="hidden md:flex glass-panel rounded-full px-3.5 py-1.5 text-[11px] text-slate-300 items-center gap-2 pointer-events-none mb-2">
+            <span>🖱️ Drag layar untuk putar kamera</span>
+            <span>•</span>
+            <span>⌨️ WASD / Panah + Spasi</span>
         </div>
 
         <!-- Tombol Lompat Kanan -->
-        <div class="pointer-events-auto opacity-85 hover:opacity-100 transition-opacity">
-            <button id="btn-jump" aria-label="Lompat" class="dpad-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center text-white font-extrabold shadow-xl border-2 border-cyan-300/50">
+        <div class="pointer-events-auto opacity-90 hover:opacity-100 transition-opacity">
+            <button type="button" id="btn-jump" aria-label="Lompat" class="dpad-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center text-white font-extrabold shadow-xl border-2 border-cyan-300/60">
                 <span class="text-xl sm:text-2xl leading-none">⬆️</span>
                 <span class="text-[10px] sm:text-xs uppercase tracking-wider mt-0.5">Lompat</span>
             </button>
@@ -190,10 +209,10 @@
     </div>
 
     <!-- LAYAR MULAI & FORMULIR WAJIB IDENTITAS MAHASISWA -->
-    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md overflow-y-auto">
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-md overflow-y-auto">
         <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-blue-100 text-blue-700">
                         Evaluasi 3D Capstone Project
                     </span>
@@ -201,33 +220,34 @@
                         25 Paket Studi Kasus
                     </span>
                 </div>
-                <!-- <button type="button" id="btn-open-history-start" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shadow transition cursor-pointer">
+                <!-- Tombol Riwayat & Rekap Nilai disembunyikan sesuai permintaan -->
+                <button type="button" id="btn-open-history-start" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold items-center gap-1.5 shadow transition cursor-pointer">
                     <span>📊 Riwayat & Rekap Nilai</span>
                     <span id="history-count-badge" class="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-900 font-mono-tech text-[11px] font-extrabold">0</span>
-                </button> -->
+                </button>
             </div>
 
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-1.5">
                 CAPSTONE QUEST 3D
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
-                Simulasi & Evaluasi Project-Based Learning. Lengkapi <strong>Identitas Mahasiswa</strong> di bawah untuk mendapatkan <strong>1 dari 25 Paket Studi Kasus</strong> unik Anda dan selesaikan 5 fase pengembangan proyek (5 soal per fase)!
+                Simulasi & Evaluasi Project-Based Learning. Lengkapi <strong>Identitas Mahasiswa</strong> di bawah untuk mendapatkan <strong>1 dari 25 Paket Studi Kasus</strong> unik Anda dan selesaikan 5 fase pengembangan proyek (5 soal per fase, durasi maksimal 5 menit)!
             </p>
 
             <!-- Formulir Wajib Identitas Mahasiswa -->
             <form id="student-registration-form" class="bg-slate-100/95 rounded-2xl p-4 mb-4 border border-slate-200/90 space-y-3" novalidate>
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                         🎓 Registrasi Wajib Peserta Capstone
                     </h2>
                     <button type="button" id="btn-toggle-nim-info" class="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer">
-                        <span>ℹ️ Info Sistem Paket NIM</span>
+                        <span>ℹ️ Info Paket NIM</span>
                     </button>
                 </div>
 
                 <!-- Box Info Penjelasan Pengacakan Deterministik NIM -->
                 <div id="nim-info-box" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed">
-                    <strong>Bagaimana Paket Soal Ditentukan?</strong> Sistem menggunakan fungsi <em>hash deterministik</em> (FNV-1a) dari <strong>NIM</strong> Anda untuk menetapkan 1 dari <strong>25 Paket Studi Kasus Capstone Project</strong> (5 soal unik per fase = total 25 soal per mahasiswa). Setiap mahasiswa dengan NIM berbeda akan mendapatkan variasi studi kasus serta urutan pilihan jawaban acak yang adil.
+                    <strong>Bagaimana Paket Soal Ditentukan?</strong> Sistem menggunakan fungsi <em>hash deterministik</em> (FNV-1a) dari <strong>NIM</strong> Anda untuk menetapkan 1 dari <strong>25 Paket Studi Kasus Capstone Project</strong> (5 soal unik per fase = total 25 soal per mahasiswa). Posisi pilihan jawaban benar (A/B/C/D) juga diacak secara otomatis di setiap soal.
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -286,7 +306,7 @@
             </div>
 
             <!-- Alur 5 Fase Ringkas -->
-            <div class="grid grid-cols-5 gap-1.5 mb-4 text-[11px] text-center">
+            <div class="grid grid-cols-5 gap-1.5 mb-4 text-[10px] sm:text-[11px] text-center">
                 <div class="bg-blue-50 p-2 rounded-xl border border-blue-200">
                     <div class="font-extrabold text-blue-700">1. Analisis</div>
                     <div class="text-slate-500">4 Data + 5 Soal</div>
@@ -309,14 +329,14 @@
                 </div>
             </div>
 
-            <button type="button" id="btn-start-game" class="btn-pulse w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-extrabold text-base sm:text-lg shadow-xl transition cursor-pointer">
+            <button type="button" id="btn-start-game" class="btn-pulse w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-extrabold text-sm sm:text-lg shadow-xl transition cursor-pointer">
                 🚀 Mulai Simulasi & Evaluasi Capstone
             </button>
         </div>
     </div>
 
     <!-- MODAL STUDI KASUS & SOAL EVALUASI CAPSTONE (5 Soal per Fase 1-5) -->
-    <div id="decision-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+    <div id="decision-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
         <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto transform transition-all">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -330,25 +350,23 @@
                         Paket #1
                     </span>
                 </div>
-                <span class="text-xs font-semibold text-slate-500 bg-amber-100/80 text-amber-800 px-2.5 py-0.5 rounded-full">⏸️ Timer Dijeda</span>
+                <span class="text-xs font-semibold text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full">⏸️ Timer Dijeda</span>
             </div>
 
-            <h2 id="quiz-case-title" class="text-base sm:text-lg font-extrabold text-indigo-900 mb-1.5">
+            <h2 id="quiz-case-title" class="text-sm sm:text-lg font-extrabold text-indigo-900 mb-1.5">
                 Studi Kasus: Sistem Informasi Akademik & KRS Terpadu
             </h2>
-            <p id="quiz-question-text" class="text-sm sm:text-base font-semibold text-slate-800 leading-relaxed mb-4 bg-slate-100 p-4 rounded-2xl border border-slate-200">
+            <p id="quiz-question-text" class="text-xs sm:text-base font-semibold text-slate-800 leading-relaxed mb-4 bg-slate-100 p-3.5 sm:p-4 rounded-2xl border border-slate-200">
                 Pertanyaan studi kasus akan tampil di sini...
             </p>
 
-            <!-- 4 Pilihan Jawaban (A, B, C, D) -->
-            <div id="quiz-options-container" class="space-y-2.5 mb-4">
-                <!-- Diisi secara dinamis melalui JavaScript -->
-            </div>
+            <!-- 4 Pilihan Jawaban (A, B, C, D - Posisi diacak otomatis) -->
+            <div id="quiz-options-container" class="space-y-2.5 mb-4"></div>
 
             <!-- Kotak Umpan Balik Langsung Setelah Menjawab -->
-            <div id="quiz-feedback-box" class="hidden rounded-2xl p-4 mb-4 border text-sm">
+            <div id="quiz-feedback-box" class="hidden rounded-2xl p-3.5 sm:p-4 mb-4 border text-xs sm:text-sm">
                 <div id="quiz-feedback-header" class="font-extrabold mb-1"></div>
-                <p id="quiz-feedback-explanation" class="text-xs sm:text-sm leading-relaxed"></p>
+                <p id="quiz-feedback-explanation" class="leading-relaxed"></p>
             </div>
 
             <!-- Tombol Lanjutkan Setelah Menjawab -->
@@ -359,14 +377,14 @@
     </div>
 
     <!-- LAYAR AKHIR & KARTU HASIL EVALUASI CAPSTONE -->
-    <div id="end-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+    <div id="end-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
         <div class="glass-card-light text-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-7 my-auto text-center">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <span id="end-badge" class="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-700">
                     🏆 Sidang Capstone Selesai!
                 </span>
                 <span id="end-saved-indicator" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 flex items-center gap-1">
-                    ✅ Tersimpan Otomatis ke Spreadsheet
+                    ✅ Data Mahasiswa & Nilai Tersimpan Otomatis
                 </span>
             </div>
 
@@ -428,7 +446,7 @@
                 </div>
             </div>
 
-            <!-- Panel Status Pengiriman ke Google Spreadsheet (Disembunyikan agar berjalan otomatis tanpa setting user) -->
+            <!-- Panel Status Pengiriman ke Google Spreadsheet (Tersembunyi, berjalan otomatis) -->
             <div id="end-gsheet-box" class="hidden bg-emerald-50 rounded-2xl p-3.5 border border-emerald-200 text-left mb-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-1.5">
@@ -458,12 +476,12 @@
             </div>
 
             <button type="button" id="btn-play-again" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition cursor-pointer">
-                🔁 Mulai Ulang
+                🔁 Mulai Ulang / Ganti Mahasiswa
             </button>
         </div>
     </div>
 
-    <!-- MODAL RIWAYAT & REKAP NILAI TERSIMPAN (LocalStorage) -->
+    <!-- MODAL RIWAYAT & REKAP NILAI TERSIMPAN (Disembunyikan dari tampilan mahasiswa) -->
     <div id="history-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md">
         <div class="glass-card-light text-slate-800 rounded-3xl max-w-5xl w-full p-5 sm:p-7 max-h-[90vh] flex flex-col">
             <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
@@ -480,7 +498,6 @@
                 </button>
             </div>
 
-            <!-- Baris Kontrol Ekspor & Hapus -->
             <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div class="text-xs font-bold text-slate-600">
                     Total Data Tersimpan: <span id="history-total-text" class="text-indigo-700 font-mono-tech font-extrabold">0</span> Mahasiswa
@@ -501,7 +518,6 @@
                 </div>
             </div>
 
-            <!-- Tabel Rekap Nilai Responsif -->
             <div class="flex-1 overflow-auto rounded-2xl border border-slate-200 bg-white">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead class="bg-slate-100 text-slate-700 uppercase font-extrabold sticky top-0 border-b border-slate-200">
@@ -518,9 +534,7 @@
                             <th class="py-3 px-3 text-center">Google Sheet</th>
                         </tr>
                     </thead>
-                    <tbody id="history-table-body" class="divide-y divide-slate-100">
-                        <!-- Diisi secara dinamis -->
-                    </tbody>
+                    <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
         </div>
@@ -545,16 +559,10 @@
 
             <div class="space-y-3 text-xs text-slate-700 leading-relaxed mb-4">
                 <p>
-                    Agar aplikasi web dapat menambahkan baris data mahasiswa secara otomatis ke Google Spreadsheet Anda (<a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">Buka Spreadsheet Target ↗</a>), ikuti 3 langkah singkat berikut:
+                    Tempelkan <strong>URL Aplikasi Web (<code class="font-mono-tech">https://script.google.com/macros/s/.../exec</code>)</strong> dari Google Apps Script Anda (<a href="https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="text-blue-600 font-bold underline">Buka Spreadsheet Target ↗</a>):
                 </p>
-                <ol class="list-decimal pl-5 space-y-1.5 font-medium">
-                    <li>Buka Google Spreadsheet tersebut, lalu klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
-                    <li>Salin kode <strong>Apps Script</strong> di bawah ini, tempel ke editor script, lalu klik <strong>Terapkan (Deploy) &rarr; Deployment Baru &rarr; Aplikasi Web (Web App)</strong> dengan akses <em>"Siapa saja (Anyone)"</em>.</li>
-                    <li>Salin <strong>URL Aplikasi Web (<code class="font-mono-tech">https://script.google.com/macros/s/.../exec</code>)</strong> dan tempelkan pada kolom di bawah.</li>
-                </ol>
             </div>
 
-            <!-- Kode Google Apps Script Siap Salin -->
             <div class="mb-4">
                 <div class="flex items-center justify-between mb-1.5">
                     <span class="text-xs font-extrabold text-slate-700">Kode Google Apps Script (<code class="font-mono-tech">Code.gs</code>):</span>
@@ -562,7 +570,7 @@
                         📋 Salin Kode Script
                     </button>
                 </div>
-                <textarea id="apps-script-code-box" readonly rows="7" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono-tech text-[11px] leading-relaxed border border-slate-700 focus:outline-none">function doPost(e) {
+                <textarea id="apps-script-code-box" readonly rows="6" class="w-full p-3 rounded-xl bg-slate-900 text-emerald-300 font-mono-tech text-[11px] leading-relaxed border border-slate-700 focus:outline-none">function doPost(e) {
   var ss = SpreadsheetApp.openById("1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o");
   var sheet = ss.getSheets()[0];
   if (sheet.getLastRow() === 0) {
@@ -577,7 +585,6 @@
 }</textarea>
             </div>
 
-            <!-- Form Input URL Webhook Apps Script -->
             <div class="bg-slate-100 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
                 <label for="input-gsheet-webhook" class="block text-xs font-extrabold text-slate-800">
                     URL Web App Google Apps Script (<code class="font-mono-tech">/exec</code>):
@@ -602,14 +609,17 @@
         /**
          * ============================================================================
          * CAPSTONE QUEST 3D: Simulasi & Evaluasi Capstone Project
-         * Mesin Game 3D Lengkap dengan Three.js, 10 Paket Studi Kasus (50 Soal),
-         * Hashing NIM Deterministik, Penyimpanan LocalStorage + Timestamp (WIB),
-         * serta Sinkronisasi Otomatis ke Google Spreadsheet Target.
+         * Optimasi Lintas Perangkat (Laptop & HP/Mobile), 25 Paket Studi Kasus (625 Soal),
+         * 5 Soal Evaluasi per Tahap, Acak Posisi Pilihan Jawaban (Fisher-Yates),
+         * Durasi Maksimal 5 Menit, & Sinkronisasi Otomatis Google Spreadsheet.
          * ============================================================================
          */
 
+        const IS_MOBILE_DEVICE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+            (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
         // ----------------------------------------------------------------------------
-        // 1. SYNTHESIZER AUDIO PROSEDURAL (Web Audio API - Tanpa File Eksternal)
+        // 1. SYNTHESIZER AUDIO PROSEDURAL (Web Audio API - Aman untuk Laptop & HP)
         // ----------------------------------------------------------------------------
         class SoundEngine {
             constructor() {
@@ -618,14 +628,18 @@
             }
 
             init() {
-                if (!this.ctx) {
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) {
-                        this.ctx = new AudioCtx();
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
                     }
-                }
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (e) {
+                    // Abaikan jika browser membatasi audio sebelum interaksi user
                 }
             }
 
@@ -634,7 +648,7 @@
                 return this.muted;
             }
 
-            playTone(freq, type, duration, startTime = 0, vol = 0.18, slideTo = null) {
+            playTone(freq, type, duration, startTime = 0, vol = 0.16, slideTo = null) {
                 if (this.muted || !this.ctx) return;
                 try {
                     const now = this.ctx.currentTime + startTime;
@@ -653,68 +667,67 @@
                     osc.start(now);
                     osc.stop(now + duration);
                 } catch (e) {
-                    // Abaikan error konteks audio jika diblokir browser
+                    // Abaikan error audio sementara
                 }
             }
 
             playJump() {
-                this.playTone(240, 'sine', 0.18, 0, 0.15, 520);
+                this.playTone(240, 'sine', 0.16, 0, 0.14, 520);
             }
 
             playCollect() {
-                this.playTone(587.33, 'triangle', 0.12, 0, 0.2);      // D5
-                this.playTone(880.00, 'sine', 0.22, 0.08, 0.22);     // A5
+                this.playTone(587.33, 'triangle', 0.12, 0, 0.18);
+                this.playTone(880.00, 'sine', 0.20, 0.08, 0.20);
             }
 
             playCorrectAnswer() {
-                this.playTone(523.25, 'triangle', 0.12, 0, 0.22);    // C5
-                this.playTone(659.25, 'triangle', 0.12, 0.09, 0.22); // E5
-                this.playTone(783.99, 'triangle', 0.14, 0.18, 0.24); // G5
-                this.playTone(1046.50, 'sine', 0.30, 0.28, 0.25);    // C6
+                this.playTone(523.25, 'triangle', 0.12, 0, 0.20);
+                this.playTone(659.25, 'triangle', 0.12, 0.09, 0.20);
+                this.playTone(783.99, 'triangle', 0.14, 0.18, 0.22);
+                this.playTone(1046.50, 'sine', 0.28, 0.28, 0.22);
             }
 
             playWrongAnswer() {
-                this.playTone(220, 'sawtooth', 0.20, 0, 0.20, 165);
-                this.playTone(165, 'sawtooth', 0.28, 0.16, 0.20, 120);
+                this.playTone(220, 'sawtooth', 0.18, 0, 0.18, 165);
+                this.playTone(165, 'sawtooth', 0.24, 0.15, 0.18, 120);
             }
 
             playPowerUp() {
-                this.playTone(440, 'sine', 0.1, 0, 0.18);
-                this.playTone(554.37, 'sine', 0.1, 0.08, 0.18);
-                this.playTone(659.25, 'sine', 0.1, 0.16, 0.18);
-                this.playTone(880, 'triangle', 0.28, 0.24, 0.22);
+                this.playTone(440, 'sine', 0.1, 0, 0.16);
+                this.playTone(554.37, 'sine', 0.1, 0.08, 0.16);
+                this.playTone(659.25, 'sine', 0.1, 0.16, 0.16);
+                this.playTone(880, 'triangle', 0.24, 0.24, 0.20);
             }
 
             playPhaseComplete() {
-                const notes = [523.25, 659.25, 783.99, 1046.50];
-                notes.forEach((n, idx) => {
-                    this.playTone(n, 'triangle', 0.22, idx * 0.09, 0.22);
+                [523.25, 659.25, 783.99, 1046.50].forEach((n, idx) => {
+                    this.playTone(n, 'triangle', 0.20, idx * 0.08, 0.20);
                 });
             }
 
             playHit() {
-                this.playTone(180, 'sawtooth', 0.25, 0, 0.24, 75);
-                this.playTone(130, 'square', 0.28, 0.05, 0.18, 60);
+                this.playTone(180, 'sawtooth', 0.22, 0, 0.22, 75);
+                this.playTone(130, 'square', 0.24, 0.05, 0.16, 60);
             }
 
             playVictory() {
                 const fanfare = [
-                    { f: 523.25, t: 0.00, d: 0.15 },
-                    { f: 523.25, t: 0.16, d: 0.15 },
-                    { f: 523.25, t: 0.32, d: 0.15 },
-                    { f: 659.25, t: 0.48, d: 0.35 },
-                    { f: 587.33, t: 0.85, d: 0.20 },
-                    { f: 659.25, t: 1.07, d: 0.20 },
-                    { f: 783.99, t: 1.30, d: 0.55 }
+                    { f: 523.25, t: 0.00, d: 0.14 },
+                    { f: 523.25, t: 0.15, d: 0.14 },
+                    { f: 523.25, t: 0.30, d: 0.14 },
+                    { f: 659.25, t: 0.46, d: 0.32 },
+                    { f: 587.33, t: 0.80, d: 0.18 },
+                    { f: 659.25, t: 1.00, d: 0.18 },
+                    { f: 783.99, t: 1.22, d: 0.50 }
                 ];
-                fanfare.forEach(n => this.playTone(n.f, 'triangle', n.d, n.t, 0.25));
+                fanfare.forEach(n => this.playTone(n.f, 'triangle', n.d, n.t, 0.22));
             }
         }
 
         const sound = new SoundEngine();
 
         // ----------------------------------------------------------------------------
-        // 2. DATA KONFIGURASI 5 FASE ARENA & 10 PAKET STUDI KASUS (50 SOAL UNIK)
+        // 2. DATA KONFIGURASI 5 FASE ARENA & 25 PAKET STUDI KASUS (625 SOAL UNIK)
         // ----------------------------------------------------------------------------
         const CAPSTONE_PHASES = [
             {
@@ -731,7 +744,7 @@
                     { x: -16, y: 1.1, z: 13 },
                     { x: -28, y: 1.1, z: 14 },
                     { x: -26, y: 1.1, z: 24 },
-                    { x: -16, y: 2.5, z: 23 }
+                    { x: -16, y: 2.3, z: 23 }
                 ]
             },
             {
@@ -739,16 +752,16 @@
                 badge: 'Fase 2/5',
                 badgeColor: 'bg-purple-600',
                 title: 'Desain Sistem & UML (Architecture)',
-                desc: 'Naiki platform/ramp & kumpulkan 4 Kubus Blueprint ungu di Architecture Studio.',
+                desc: 'Naiki platform bertingkat & kumpulkan 4 Kubus Blueprint ungu di Architecture Studio.',
                 target: 4,
                 zonePos: { x: -22, z: -18 },
                 beaconHex: 0xa855f7,
                 itemType: 'blueprint',
                 items: [
                     { x: -15, y: 1.1, z: -13 },
-                    { x: -22, y: 2.6, z: -18 },
-                    { x: -28, y: 3.9, z: -23 },
-                    { x: -16, y: 2.6, z: -24 }
+                    { x: -22, y: 2.3, z: -18 },
+                    { x: -28, y: 3.5, z: -23 },
+                    { x: -16, y: 2.3, z: -24 }
                 ]
             },
             {
@@ -766,7 +779,7 @@
                     { x: 28, y: 1.1, z: -12 },
                     { x: 22, y: 1.1, z: -19 },
                     { x: 15, y: 1.1, z: -26 },
-                    { x: 29, y: 2.6, z: -25 }
+                    { x: 29, y: 2.3, z: -25 }
                 ]
             },
             {
@@ -782,7 +795,7 @@
                 items: [
                     { x: 15, y: 1.1, z: 14 },
                     { x: 28, y: 1.1, z: 16 },
-                    { x: 21, y: 2.6, z: 25 }
+                    { x: 21, y: 2.3, z: 25 }
                 ]
             },
             {
@@ -796,12 +809,11 @@
                 beaconHex: 0x06b6d4,
                 itemType: 'expo',
                 items: [
-                    { x: 0, y: 2.8, z: -31 }
+                    { x: 0, y: 2.5, z: -31 }
                 ]
             }
         ];
 
-        // 25 Paket Studi Kasus Capstone Project (Masing-masing 5 Fase × 5 Soal Unik = 25 Soal/Paket, Total 625 Soal Variatif)
         const CAPSTONE_DOMAIN_BLUEPRINTS = [
             {
                 id: 1,
@@ -1870,7 +1882,6 @@
         const TARGET_SPREADSHEET_ID = '1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o';
         const TARGET_SPREADSHEET_URL = 'https://docs.google.com/spreadsheets/d/1OUEcl65SOVjTzm8u20mhmjpYxei9jMaHQMgBrMEIC9o/edit?usp=sharing';
         const GSHEET_WEBHOOK_STORAGE_KEY = 'capstone_quest_3d_gsheet_webhook_v1';
-        // Tempelkan URL Web App Google Apps Script (/exec) di bawah ini agar aktif permanen untuk semua mahasiswa tanpa setting:
         const DEFAULT_GSHEET_WEBHOOK_URL = '';
 
         function getGSheetWebhookUrl() {
@@ -1915,7 +1926,7 @@
                 if (!silent && endBadge && endHelper) {
                     endBadge.textContent = '⚠️ Webhook Belum Diset';
                     endBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800';
-                    endHelper.textContent = 'Webhook belum terpasang. Klik "Salin Baris (Paste ke Sheet)" lalu tempel langsung ke Google Spreadsheet, atau klik "Konfigurasi Webhook" sekali untuk pengiriman otomatis.';
+                    endHelper.textContent = 'Webhook belum terpasang. Gunakan pintasan Ctrl+Shift+G untuk menyetel URL Apps Script.';
                 }
                 return false;
             }
@@ -1933,7 +1944,6 @@
                     body: JSON.stringify(record)
                 });
 
-                // Tandai record sebagai terkirim di localStorage
                 const all = loadSavedRecords();
                 const idx = all.findIndex(r => r.id === record.id);
                 if (idx !== -1) {
@@ -1944,7 +1954,7 @@
                 if (endBadge && endHelper) {
                     endBadge.textContent = '✅ Terkirim ke Google Sheet';
                     endBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-200 text-emerald-900';
-                    endHelper.textContent = `Data ${record.nama} (${record.nim}) telah berhasil dikirim ke Google Spreadsheet pada ${record.timestamp}.`;
+                    endHelper.textContent = `Data ${record.nama} (${record.nim}) berhasil dikirim ke Google Spreadsheet pada ${record.timestamp}.`;
                 }
                 if (!silent) {
                     showFloatingToast('Data terkirim ke Google Spreadsheet!', '#10b981');
@@ -1954,7 +1964,7 @@
                 if (endBadge && endHelper) {
                     endBadge.textContent = '❌ Gagal Mengirim';
                     endBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800';
-                    endHelper.textContent = 'Gagal terhubung ke URL Apps Script. Periksa koneksi internet atau gunakan tombol "Salin Baris (Paste ke Sheet)".';
+                    endHelper.textContent = 'Gagal terhubung ke URL Apps Script.';
                 }
                 if (!silent) {
                     showFloatingToast('Gagal mengirim ke Google Sheet!', '#ef4444');
@@ -1963,10 +1973,19 @@
             }
         }
 
+        async function autoSyncPendingRecords() {
+            const webhookUrl = getGSheetWebhookUrl();
+            if (!webhookUrl) return;
+            const records = loadSavedRecords();
+            const pending = records.filter(r => !r.syncedToSheet);
+            for (const rec of pending) {
+                await sendRecordToGoogleSheet(rec, true);
+            }
+        }
+
         function computePackageIndexFromNIM(nim) {
             const clean = (nim || '').trim().toUpperCase();
             if (!clean) return 0;
-            // FNV-1a 32-bit hash
             let hash = 2166136261;
             for (let i = 0; i < clean.length; i++) {
                 hash ^= clean.charCodeAt(i);
@@ -2052,7 +2071,6 @@
         let ambientParticles;
 
         const colliders = [];
-        const ramps = [];
         const dynamicEntities = [];
         const hazards = [];
         const powerUps = [];
@@ -2072,48 +2090,122 @@
         let activeQuestion = null;
         let quizAnswered = false;
 
-        const TOTAL_TIME = 480; // 8 Menit (480 detik) untuk 5 fase & 25 soal
+        const TOTAL_TIME = 300; // Maksimal 5 Menit (300 detik)
         let timeRemaining = TOTAL_TIME;
         let timerAccumulator = 0;
 
-        let buffSpeedTimer = 0;
-        let hasShield = false;
-        let invulnerableTimer = 0;
+        // Buff & Invulnerabilitas
+        let speedBuffTimer = 0;
+        let shieldCharges = 0;
+        let invulnTimer = 0;
 
         // Fisika & Pergerakan Karakter
         const playerState = {
-            pos: new THREE.Vector3(0, 0, 26),
+            pos: new THREE.Vector3(0, 0, 28),
             vel: new THREE.Vector3(0, 0, 0),
-            radius: 0.65,
             onGround: true,
             facingAngle: Math.PI,
             walkCycle: 0
         };
 
-        const keys = { up: false, down: false, left: false, right: false };
+        // Kontrol Input (Keyboard + Touch D-Pad + Camera Orbit)
+        const inputState = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            jumpPressed: false
+        };
+
         let cameraYaw = 0;
-        let cameraPitch = 0.52;
+        let cameraPitch = 0.44;
+        let cameraDistance = IS_MOBILE_DEVICE ? 17.5 : 15.5;
         let isDraggingCamera = false;
-        let lastPointerX = 0;
-        let lastPointerY = 0;
+        let activeCameraTouchId = null;
+        let prevPointerX = 0;
+        let prevPointerY = 0;
+
+        let appBooted = false;
+        let lastRenderW = 0;
+        let lastRenderH = 0;
 
         // ----------------------------------------------------------------------------
-        // 5. INISIALISASI DUNIA 3D THREE.JS & ARENA KAMPUS CAPSTONE
+        // 5. INISIALISASI DUNIA 3D THREE.JS & ARENA KAMPUS CAPSTONE (LAPTOP & HP)
         // ----------------------------------------------------------------------------
+        function getViewportDimensions() {
+            const vv = window.visualViewport;
+            const w = Math.max(1, Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 1280));
+            const h = Math.max(1, Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 720));
+            return { w, h };
+        }
+
+        function syncRendererSize() {
+            if (!renderer || !camera) return;
+            const { w, h } = getViewportDimensions();
+            if (w !== lastRenderW || h !== lastRenderH) {
+                lastRenderW = w;
+                lastRenderH = h;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h, false);
+            }
+        }
+
         function initThree() {
             const canvas = document.getElementById('game-canvas');
+            if (typeof THREE === 'undefined') {
+                setupControlsAndUI();
+                updateHistoryBadge();
+                updateGSheetStatusUI();
+                showFloatingToast('Library 3D gagal dimuat. Periksa koneksi internet Anda.', '#ef4444');
+                return;
+            }
+
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0xdbeafe);
-            scene.fog = new THREE.FogExp2(0xdbeafe, 0.0085);
+            scene.fog = new THREE.FogExp2(0xdbeafe, 0.008);
 
-            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+            const { w: initW, h: initH } = getViewportDimensions();
+            camera = new THREE.PerspectiveCamera(IS_MOBILE_DEVICE ? 62 : 56, initW / initH, 0.1, 220);
             camera.position.set(0, 14, 42);
 
-            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            try {
+                renderer = new THREE.WebGLRenderer({
+                    canvas,
+                    antialias: !IS_MOBILE_DEVICE,
+                    alpha: false,
+                    stencil: false,
+                    depth: true
+                });
+            } catch (e) {
+                renderer = new THREE.WebGLRenderer({
+                    canvas,
+                    antialias: false,
+                    alpha: false
+                });
+            }
+
+            renderer.setClearColor(0xdbeafe, 1);
+            // Batasi pixelRatio pada HP agar rendering 60 FPS ringan & baterai hemat
+            const maxDpr = IS_MOBILE_DEVICE ? 1.5 : 2;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+            syncRendererSize();
+
             renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.shadowMap.type = IS_MOBILE_DEVICE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+
+            canvas.addEventListener('webglcontextlost', (ev) => {
+                ev.preventDefault();
+            }, false);
+
+            canvas.addEventListener('webglcontextrestored', () => {
+                lastRenderW = 0;
+                lastRenderH = 0;
+                syncRendererSize();
+                if (renderer && scene && camera) {
+                    renderer.render(scene, camera);
+                }
+            }, false);
 
             clock = new THREE.Clock();
 
@@ -2125,155 +2217,177 @@
             setupControlsAndUI();
             updateHistoryBadge();
             updateGSheetStatusUI();
+
+            // Render frame pertama seketika agar kanvas 3D langsung terlihat cerah
+            renderer.render(scene, camera);
         }
 
         function setupLights() {
-            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.85);
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x64748b, 0.90);
             hemiLight.position.set(0, 50, 0);
             scene.add(hemiLight);
 
-            const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.0);
             dirLight.position.set(28, 46, 26);
             dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 2048;
-            dirLight.shadow.mapSize.height = 2048;
+            const shadowRes = IS_MOBILE_DEVICE ? 512 : 1024;
+            dirLight.shadow.mapSize.width = shadowRes;
+            dirLight.shadow.mapSize.height = shadowRes;
             dirLight.shadow.camera.near = 5;
             dirLight.shadow.camera.far = 130;
-            const d = 46;
+            const d = 44;
             dirLight.shadow.camera.left = -d;
             dirLight.shadow.camera.right = d;
             dirLight.shadow.camera.top = d;
             dirLight.shadow.camera.bottom = -d;
-            dirLight.shadow.bias = -0.0005;
+            dirLight.shadow.bias = -0.001;
             scene.add(dirLight);
         }
 
-        function createBoxMesh(w, h, d, colorHex, x, y, z, addCollider = true, roughness = 0.65) {
+        function addColliderBox(x, y, z, w, h, d, color, castShadow = true) {
             const geo = new THREE.BoxGeometry(w, h, d);
-            const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness });
+            const mat = new THREE.MeshLambertMaterial({ color });
             const mesh = new THREE.Mesh(geo, mat);
             mesh.position.set(x, y, z);
-            mesh.castShadow = true;
+            mesh.castShadow = castShadow;
             mesh.receiveShadow = true;
             scene.add(mesh);
 
-            if (addCollider) {
-                colliders.push({
-                    minX: x - w / 2,
-                    maxX: x + w / 2,
-                    minY: y - h / 2,
-                    maxY: y + h / 2,
-                    minZ: z - d / 2,
-                    maxZ: z + d / 2
-                });
-            }
+            colliders.push({
+                minX: x - w / 2,
+                maxX: x + w / 2,
+                minZ: z - d / 2,
+                maxZ: z + d / 2,
+                topY: y + h / 2
+            });
             return mesh;
         }
 
-        function createRamp(w, h, length, colorHex, x, z, dirAxis, dirSign) {
-            const steps = 10;
-            const stepLen = length / steps;
-            const stepH = h / steps;
-            for (let i = 0; i < steps; i++) {
-                const curH = stepH * (i + 1);
-                const offset = -length / 2 + stepLen * (i + 0.5);
-                const rx = dirAxis === 'x' ? x + offset * dirSign : x;
-                const rz = dirAxis === 'z' ? z + offset * dirSign : z;
-                const rw = dirAxis === 'x' ? stepLen : w;
-                const rd = dirAxis === 'z' ? stepLen : w;
-                createBoxMesh(rw, curH, rd, colorHex, rx, curH / 2, rz, true, 0.7);
-            }
-            ramps.push({
-                minX: dirAxis === 'x' ? x - length / 2 : x - w / 2,
-                maxX: dirAxis === 'x' ? x + length / 2 : x + w / 2,
-                minZ: dirAxis === 'z' ? z - length / 2 : z - w / 2,
-                maxZ: dirAxis === 'z' ? z + length / 2 : z + w / 2,
-                maxY: h
-            });
-        }
-
         function buildCampusArena() {
-            // Lantai Utama Plaza Kampus (84 x 84)
+            // Lantai Plaza Kampus Utama (84 x 84)
             const groundGeo = new THREE.BoxGeometry(84, 2, 84);
-            const groundMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+            const groundMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
             const ground = new THREE.Mesh(groundGeo, groundMat);
             ground.position.set(0, -1, 0);
             ground.receiveShadow = true;
             scene.add(ground);
 
-            // Grid Plaza Dekoratif
-            const gridHelper = new THREE.GridHelper(80, 40, 0x94a3b8, 0xcbd5e1);
+            // Grid halus di atas lantai kampus
+            const gridHelper = new THREE.GridHelper(80, 20, 0x94a3b8, 0xcbd5e1);
             gridHelper.position.y = 0.02;
             scene.add(gridHelper);
 
-            // Jalur Penghubung Tengah (Crosswalk Plaza)
-            createBoxMesh(6, 0.06, 68, 0xcbd5e1, 0, 0.03, 0, false, 0.9);
-            createBoxMesh(68, 0.06, 6, 0xcbd5e1, 0, 0.03, 0, false, 0.9);
+            // Dinding pembatas keliling arena
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+            const wallSpecs = [
+                { x: 0, z: -41, w: 84, d: 2 },
+                { x: 0, z: 41, w: 84, d: 2 },
+                { x: -41, z: 0, w: 2, d: 84 },
+                { x: 41, z: 0, w: 2, d: 84 }
+            ];
+            wallSpecs.forEach(ws => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 2.4, ws.d), wallMat);
+                m.position.set(ws.x, 1.2, ws.z);
+                m.receiveShadow = true;
+                scene.add(m);
+            });
 
-            // Dinding Pembatas Arena
-            const wallColor = 0x334155;
-            createBoxMesh(84, 3.2, 1.5, wallColor, 0, 1.6, -42, true);
-            createBoxMesh(84, 3.2, 1.5, wallColor, 0, 1.6, 42, true);
-            createBoxMesh(1.5, 3.2, 84, wallColor, -42, 1.6, 0, true);
-            createBoxMesh(1.5, 3.2, 84, wallColor, 42, 1.6, 0, true);
-
-            // Monumen Tengah Plaza (Capstone Hub)
-            createBoxMesh(5, 0.5, 5, 0x1e293b, 0, 0.25, 0, true);
-            const hubCore = new THREE.Mesh(
-                new THREE.OctahedronGeometry(1.15, 0),
-                new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.4, roughness: 0.2 })
+            // Monumen Plaza Tengah (Spawn Area)
+            const centerRing = new THREE.Mesh(
+                new THREE.CylinderGeometry(5.5, 6.0, 0.2, 24),
+                new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
             );
-            hubCore.position.set(0, 2.2, 0);
-            hubCore.castShadow = true;
-            scene.add(hubCore);
-            dynamicEntities.push({ mesh: hubCore, isStaticHub: true, baseY: 2.2 });
+            centerRing.position.set(0, 0.1, 28);
+            centerRing.receiveShadow = true;
+            scene.add(centerRing);
 
-            // ZONA 1 (Barat Daya): STAKEHOLDER LOUNGE
-            createBoxMesh(20, 0.12, 20, 0xdbeafe, -22, 0.06, 18, false);
-            createBoxMesh(5.5, 1.4, 5.5, 0x60a5fa, -16, 0.7, 23, true);
-            createRamp(3.4, 1.4, 4.5, 0x93c5fd, -16, 18.2, 'z', 1);
-            createBoxMesh(3.5, 0.8, 1.8, 0x2563eb, -27, 0.4, 19, true);
+            // 1. ZONA FASE 1: STAKEHOLDER LOUNGE (Barat Daya: -22, 18)
+            const zone1Pad = new THREE.Mesh(
+                new THREE.BoxGeometry(18, 0.14, 18),
+                new THREE.MeshLambertMaterial({ color: 0xbfdbfe })
+            );
+            zone1Pad.position.set(-22, 0.07, 18);
+            zone1Pad.receiveShadow = true;
+            scene.add(zone1Pad);
+            addColliderBox(-16, 0.6, 23, 4.5, 1.2, 4.5, 0x60a5fa);
 
-            // ZONA 2 (Barat Laut): ARCHITECTURE STUDIO
-            createBoxMesh(20, 0.12, 20, 0xf3e8ff, -22, 0.06, -18, false);
-            createBoxMesh(6, 1.5, 6, 0xc084fc, -22, 0.75, -18, true);
-            createRamp(3.4, 1.5, 5, 0xd8b4fe, -16.5, -18, 'x', -1);
-            createBoxMesh(6, 2.8, 6, 0x9333ea, -28, 1.4, -23, true);
-            createRamp(3.2, 2.8, 5, 0xc084fc, -28, -17.5, 'z', -1);
-            createBoxMesh(5, 1.5, 5, 0xa855f7, -16, 0.75, -24, true);
+            // 2. ZONA FASE 2: ARCHITECTURE STUDIO (Barat Laut: -22, -18) - Platform bertingkat mudah dilompati
+            const zone2Pad = new THREE.Mesh(
+                new THREE.BoxGeometry(20, 0.14, 20),
+                new THREE.MeshLambertMaterial({ color: 0xe9d5ff })
+            );
+            zone2Pad.position.set(-22, 0.07, -18);
+            zone2Pad.receiveShadow = true;
+            scene.add(zone2Pad);
+            addColliderBox(-22, 0.6, -18, 5.5, 1.2, 5.5, 0xc084fc);
+            addColliderBox(-16, 0.6, -24, 4.8, 1.2, 4.8, 0xc084fc);
+            addColliderBox(-28, 1.2, -23, 5.2, 2.4, 5.2, 0x9333ea);
 
-            // ZONA 3 (Timur Laut): DEV ZONE
-            createBoxMesh(20, 0.12, 20, 0xfef3c7, 22, 0.06, -18, false);
-            createBoxMesh(5.5, 1.5, 5.5, 0xfbbf24, 29, 0.75, -25, true);
-            createRamp(3.2, 1.5, 4.5, 0xfde68a, 24.2, -25, 'x', 1);
-            createBoxMesh(2.2, 2.4, 2.2, 0x475569, 22, 1.2, -13, true);
+            // 3. ZONA FASE 3: DEV ZONE (Timur Laut: 22, -18)
+            const zone3Pad = new THREE.Mesh(
+                new THREE.BoxGeometry(20, 0.14, 20),
+                new THREE.MeshLambertMaterial({ color: 0xfde68a })
+            );
+            zone3Pad.position.set(22, 0.07, -18);
+            zone3Pad.receiveShadow = true;
+            scene.add(zone3Pad);
+            addColliderBox(29, 0.6, -25, 4.8, 1.2, 4.8, 0xf59e0b);
+            // Dekorasi rak server Dev Zone
+            addColliderBox(22, 1.5, -27.5, 3.2, 3.0, 1.4, 0x1e293b);
 
-            // ZONA 4 (Tenggara): TESTING LAB
-            createBoxMesh(20, 0.12, 20, 0xd1fae5, 22, 0.06, 18, false);
-            createBoxMesh(6, 1.5, 6, 0x34d399, 21, 0.75, 25, true);
-            createRamp(3.4, 1.5, 4.8, 0x6ee7b7, 21, 19.8, 'z', 1);
+            // 4. ZONA FASE 4: TESTING LAB (Tenggara: 22, 18)
+            const zone4Pad = new THREE.Mesh(
+                new THREE.BoxGeometry(18, 0.14, 18),
+                new THREE.MeshLambertMaterial({ color: 0xa7f3d0 })
+            );
+            zone4Pad.position.set(22, 0.07, 18);
+            zone4Pad.receiveShadow = true;
+            scene.add(zone4Pad);
+            addColliderBox(21, 0.6, 25, 5.0, 1.2, 5.0, 0x34d399);
 
-            // ZONA 5 (Utara): CAPSTONE EXPO STAGE
-            createBoxMesh(16, 0.8, 10, 0x1e293b, 0, 0.4, -31, true);
-            createBoxMesh(10, 1.6, 6, 0x0284c7, 0, 0.8, -31, true);
-            createRamp(5, 1.6, 5.5, 0x38bdf8, 0, -25.4, 'z', -1);
-            // Lengkungan Panggung Expo
-            createBoxMesh(0.8, 5.5, 0.8, 0x0ea5e9, -4.5, 3.5, -33.5, false);
-            createBoxMesh(0.8, 5.5, 0.8, 0x0ea5e9, 4.5, 3.5, -33.5, false);
-            createBoxMesh(10.2, 0.9, 1.0, 0x0369a1, 0, 6.2, -33.5, false);
+            // 5. ZONA FASE 5: CAPSTONE EXPO STAGE (Utara Tengah: 0, -31)
+            const expoBase = new THREE.Mesh(
+                new THREE.BoxGeometry(18, 0.16, 14),
+                new THREE.MeshLambertMaterial({ color: 0xa5f3fc })
+            );
+            expoBase.position.set(0, 0.08, -31);
+            expoBase.receiveShadow = true;
+            scene.add(expoBase);
 
-            // Pohon Taman Kampus Dekoratif
+            // Tangga & Podium Utama Expo
+            addColliderBox(0, 0.35, -27.5, 7.5, 0.7, 3.5, 0x38bdf8);
+            addColliderBox(0, 0.7, -31.5, 9.0, 1.4, 5.5, 0x0284c7);
+
+            // Gerbang Arch Podium Expo
+            const archMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+            const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 0.8), archMat);
+            pillarL.position.set(-4.0, 4.0, -33.5);
+            scene.add(pillarL);
+            const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 0.8), archMat);
+            pillarR.position.set(4.0, 4.0, -33.5);
+            scene.add(pillarR);
+            const topBeam = new THREE.Mesh(
+                new THREE.BoxGeometry(9.2, 1.0, 1.0),
+                new THREE.MeshLambertMaterial({ color: 0x06b6d4 })
+            );
+            topBeam.position.set(0, 6.8, -33.5);
+            scene.add(topBeam);
+
+            // Pohon Kampus Bergaya Low-Poly di beberapa titik plaza
             const treeCoords = [
                 [-10, 10], [10, 10], [-10, -10], [10, -10],
-                [-35, 0], [35, 0], [-35, 34], [35, 34], [-35, -34], [35, -34]
+                [-33, 0], [33, 0], [-12, 32], [12, 32]
             ];
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+            const leafMat = new THREE.MeshLambertMaterial({ color: 0x16a34a });
             treeCoords.forEach(([tx, tz]) => {
-                createBoxMesh(0.7, 2.2, 0.7, 0x78350f, tx, 1.1, tz, true);
-                const crown = new THREE.Mesh(
-                    new THREE.DodecahedronGeometry(1.75, 0),
-                    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
-                );
-                crown.position.set(tx, 3.3, tz);
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 8), trunkMat);
+                trunk.position.set(tx, 1.1, tz);
+                trunk.castShadow = true;
+                scene.add(trunk);
+
+                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 0), leafMat);
+                crown.position.set(tx, 3.1, tz);
                 crown.castShadow = true;
                 scene.add(crown);
             });
@@ -2283,181 +2397,194 @@
             playerGroup = new THREE.Group();
             playerGroup.position.copy(playerState.pos);
 
-            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
-            const headMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
-            const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
-            const packMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
-            const limbMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
-
-            // Badan
-            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.52), bodyMat);
-            torso.position.y = 1.15;
-            torso.castShadow = true;
-            playerGroup.add(torso);
+            // Badan / Hoodie Developer
+            const bodyMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.95, 1.15, 0.58),
+                new THREE.MeshLambertMaterial({ color: 0x2563eb })
+            );
+            bodyMesh.position.y = 1.15;
+            bodyMesh.castShadow = true;
+            playerGroup.add(bodyMesh);
 
             // Ransel Laptop
-            const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.8, 0.32), packMat);
-            backpack.position.set(0, 1.18, -0.38);
-            backpack.castShadow = true;
-            playerGroup.add(backpack);
+            const packMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.82, 0.34),
+                new THREE.MeshLambertMaterial({ color: 0x1e293b })
+            );
+            packMesh.position.set(0, 1.2, -0.42);
+            packMesh.castShadow = true;
+            playerGroup.add(packMesh);
 
             // Kepala
-            const head = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.72), headMat);
-            head.position.y = 2.08;
-            head.castShadow = true;
-            playerGroup.add(head);
+            const headMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.76, 0.74, 0.74),
+                new THREE.MeshLambertMaterial({ color: 0xfde68a })
+            );
+            headMesh.position.y = 2.15;
+            headMesh.castShadow = true;
+            playerGroup.add(headMesh);
 
-            // Kacamata Developer
-            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.2, 0.1), visorMat);
-            visor.position.set(0, 2.1, 0.35);
-            playerGroup.add(visor);
+            // Kacamata / Visor Tech
+            const visorMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.66, 0.22, 0.14),
+                new THREE.MeshLambertMaterial({ color: 0x06b6d4 })
+            );
+            visorMesh.position.set(0, 2.18, 0.36);
+            playerGroup.add(visorMesh);
 
-            // Lengan & Kaki
-            const armGeo = new THREE.BoxGeometry(0.24, 0.82, 0.24);
-            playerParts.leftArm = new THREE.Mesh(armGeo, bodyMat);
-            playerParts.leftArm.position.set(-0.58, 1.15, 0);
+            // Lengan Kiri & Kanan
+            const armGeo = new THREE.BoxGeometry(0.28, 0.88, 0.28);
+            const armMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+            playerParts.leftArm = new THREE.Mesh(armGeo, armMat);
+            playerParts.leftArm.position.set(-0.64, 1.15, 0);
             playerParts.leftArm.castShadow = true;
             playerGroup.add(playerParts.leftArm);
 
-            playerParts.rightArm = new THREE.Mesh(armGeo, bodyMat);
-            playerParts.rightArm.position.set(0.58, 1.15, 0);
+            playerParts.rightArm = new THREE.Mesh(armGeo, armMat);
+            playerParts.rightArm.position.set(0.64, 1.15, 0);
             playerParts.rightArm.castShadow = true;
             playerGroup.add(playerParts.rightArm);
 
-            const legGeo = new THREE.BoxGeometry(0.28, 0.65, 0.28);
-            playerParts.leftLeg = new THREE.Mesh(legGeo, limbMat);
-            playerParts.leftLeg.position.set(-0.22, 0.33, 0);
+            // Kaki Kiri & Kanan
+            const legGeo = new THREE.BoxGeometry(0.32, 0.65, 0.34);
+            const legMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+            playerParts.leftLeg = new THREE.Mesh(legGeo, legMat);
+            playerParts.leftLeg.position.set(-0.24, 0.33, 0);
             playerParts.leftLeg.castShadow = true;
             playerGroup.add(playerParts.leftLeg);
 
-            playerParts.rightLeg = new THREE.Mesh(legGeo, limbMat);
-            playerParts.rightLeg.position.set(0.22, 0.33, 0);
+            playerParts.rightLeg = new THREE.Mesh(legGeo, legMat);
+            playerParts.rightLeg.position.set(0.24, 0.33, 0);
             playerParts.rightLeg.castShadow = true;
             playerGroup.add(playerParts.rightLeg);
 
-            // Perisai Unit Test Shield (Terlihat saat aktif)
-            playerParts.shieldSphere = new THREE.Mesh(
-                new THREE.SphereGeometry(1.45, 20, 20),
-                new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.24, wireframe: true })
-            );
-            playerParts.shieldSphere.position.y = 1.25;
-            playerParts.shieldSphere.visible = false;
-            playerGroup.add(playerParts.shieldSphere);
-
-            // Panah Kompas di atas kepala mengarah ke zona fase aktif
+            // Indikator Kompas Penunjuk Arah Zona Aktif di Atas Kepala
             playerPointer = new THREE.Mesh(
-                new THREE.ConeGeometry(0.25, 0.55, 4),
-                new THREE.MeshBasicMaterial({ color: 0x3b82f6 })
+                new THREE.ConeGeometry(0.26, 0.55, 6),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
             );
             playerPointer.rotation.x = Math.PI / 2;
-            playerPointer.position.y = 2.85;
+            playerPointer.position.set(0, 2.95, 0);
             playerGroup.add(playerPointer);
 
-            scene.add(playerGroup);
-
-            // Bayangan lingkaran dasar
+            // Bayangan Karakter
             playerShadow = new THREE.Mesh(
-                new THREE.CircleGeometry(0.68, 20),
+                new THREE.CircleGeometry(0.72, 16),
                 new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28 })
             );
             playerShadow.rotation.x = -Math.PI / 2;
             playerShadow.position.y = 0.03;
             scene.add(playerShadow);
+
+            scene.add(playerGroup);
         }
 
         function buildZoneBeacon() {
             zoneBeaconGroup = new THREE.Group();
+            const phase = CAPSTONE_PHASES[0];
+            zoneBeaconGroup.position.set(phase.zonePos.x, 0.15, phase.zonePos.z);
+
             beaconRing = new THREE.Mesh(
-                new THREE.RingGeometry(2.2, 2.7, 32),
-                new THREE.MeshBasicMaterial({ color: 0x3b82f6, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+                new THREE.RingGeometry(2.6, 3.3, 28),
+                new THREE.MeshBasicMaterial({
+                    color: phase.beaconHex,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.75
+                })
             );
             beaconRing.rotation.x = -Math.PI / 2;
-            beaconRing.position.y = 0.15;
             zoneBeaconGroup.add(beaconRing);
 
             beaconBeam = new THREE.Mesh(
-                new THREE.CylinderGeometry(1.8, 2.2, 16, 20, 1, true),
-                new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+                new THREE.CylinderGeometry(1.4, 2.2, 14, 16, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: phase.beaconHex,
+                    transparent: true,
+                    opacity: 0.16,
+                    side: THREE.DoubleSide
+                })
             );
-            beaconBeam.position.y = 8;
+            beaconBeam.position.y = 7;
             zoneBeaconGroup.add(beaconBeam);
 
             scene.add(zoneBeaconGroup);
         }
 
         function buildAmbientParticles() {
-            const count = 140;
+            const count = IS_MOBILE_DEVICE ? 45 : 90;
             const positions = new Float32Array(count * 3);
             for (let i = 0; i < count; i++) {
                 positions[i * 3] = (Math.random() - 0.5) * 76;
-                positions[i * 3 + 1] = 1 + Math.random() * 14;
+                positions[i * 3 + 1] = 1.5 + Math.random() * 14;
                 positions[i * 3 + 2] = (Math.random() - 0.5) * 76;
             }
             const geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            const mat = new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.25, transparent: true, opacity: 0.55 });
+            const mat = new THREE.PointsMaterial({
+                color: 0x3b82f6,
+                size: 0.28,
+                transparent: true,
+                opacity: 0.45
+            });
             ambientParticles = new THREE.Points(geo, mat);
             scene.add(ambientParticles);
         }
 
         // ----------------------------------------------------------------------------
-        // 6. SPAWNER ITEM FASE, HAZARD (BUG DRONE & SCOPE CREEP) & POWER-UP
+        // 6. SPAWN OBJEK MISI, HAZARD (BUG DRONE & SCOPE CREEP) & POWER-UP
         // ----------------------------------------------------------------------------
         function clearDynamicEntities() {
-            for (let i = dynamicEntities.length - 1; i >= 0; i--) {
-                if (!dynamicEntities[i].isStaticHub) {
-                    scene.remove(dynamicEntities[i].mesh);
-                    dynamicEntities.splice(i, 1);
-                }
-            }
+            dynamicEntities.forEach(obj => scene.remove(obj.mesh));
+            dynamicEntities.length = 0;
             hazards.forEach(h => scene.remove(h.mesh));
             hazards.length = 0;
-
             powerUps.forEach(p => scene.remove(p.mesh));
             powerUps.length = 0;
         }
 
         function spawnPhaseCollectibles(phaseIdx) {
-            for (let i = dynamicEntities.length - 1; i >= 0; i--) {
-                if (!dynamicEntities[i].isStaticHub) {
-                    scene.remove(dynamicEntities[i].mesh);
-                    dynamicEntities.splice(i, 1);
-                }
-            }
+            dynamicEntities.forEach(obj => scene.remove(obj.mesh));
+            dynamicEntities.length = 0;
 
             const phase = CAPSTONE_PHASES[phaseIdx];
             if (!phase) return;
 
-            zoneBeaconGroup.position.set(phase.zonePos.x, 0, phase.zonePos.z);
-            beaconRing.material.color.setHex(phase.beaconHex);
-            beaconBeam.material.color.setHex(phase.beaconHex);
-            if (playerPointer) playerPointer.material.color.setHex(phase.beaconHex);
+            if (zoneBeaconGroup && beaconRing && beaconBeam) {
+                zoneBeaconGroup.position.set(phase.zonePos.x, 0.15, phase.zonePos.z);
+                beaconRing.material.color.setHex(phase.beaconHex);
+                beaconBeam.material.color.setHex(phase.beaconHex);
+            }
 
-            phase.items.forEach((pos) => {
+            phase.items.forEach((coord, idx) => {
                 let geo;
-                if (phase.itemType === 'requirement') geo = new THREE.OctahedronGeometry(0.62, 0);
-                else if (phase.itemType === 'blueprint') geo = new THREE.BoxGeometry(0.85, 0.85, 0.85);
-                else if (phase.itemType === 'code') geo = new THREE.DodecahedronGeometry(0.62, 0);
-                else if (phase.itemType === 'qa') geo = new THREE.IcosahedronGeometry(0.65, 0);
-                else geo = new THREE.TorusKnotGeometry(0.55, 0.18, 48, 8);
+                if (phase.itemType === 'requirement') {
+                    geo = new THREE.OctahedronGeometry(0.68, 0);
+                } else if (phase.itemType === 'blueprint') {
+                    geo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+                } else if (phase.itemType === 'code') {
+                    geo = new THREE.DodecahedronGeometry(0.68, 0);
+                } else if (phase.itemType === 'qa') {
+                    geo = new THREE.IcosahedronGeometry(0.72, 0);
+                } else {
+                    geo = new THREE.TorusKnotGeometry(0.62, 0.22, 48, 8);
+                }
 
-                const mat = new THREE.MeshStandardMaterial({
+                const mat = new THREE.MeshLambertMaterial({
                     color: phase.beaconHex,
                     emissive: phase.beaconHex,
-                    emissiveIntensity: 0.35,
-                    roughness: 0.25,
-                    metalness: 0.2
+                    emissiveIntensity: 0.35
                 });
                 const mesh = new THREE.Mesh(geo, mat);
-                mesh.position.set(pos.x, pos.y, pos.z);
+                mesh.position.set(coord.x, coord.y, coord.z);
                 mesh.castShadow = true;
                 scene.add(mesh);
 
                 dynamicEntities.push({
                     mesh,
-                    baseY: pos.y,
-                    collected: false,
-                    type: phase.itemType
+                    baseY: coord.y,
+                    phaseOffset: idx * 1.1,
+                    collected: false
                 });
             });
         }
@@ -2468,82 +2595,510 @@
             powerUps.forEach(p => scene.remove(p.mesh));
             powerUps.length = 0;
 
-            // Drone Bug Merah berpatroli
-            const bugRoutes = [
-                { ax: 14, az: -15, bx: 28, bz: -15, speed: 6.5 },
-                { ax: 28, az: -23, bx: 14, bz: -23, speed: 7.2 },
-                { ax: -12, az: 0, bx: 12, bz: 0, speed: 5.8 },
-                { ax: 16, az: 16, bx: 27, bz: 22, speed: 6.0 }
+            // Drone Bug Merah berpatroli di sekitar Dev Zone & jalur utama
+            const droneSpecs = [
+                { cx: 22, cz: -18, rx: 7.5, rz: 6.5, speed: 1.5, offset: 0 },
+                { cx: 22, cz: -18, rx: 6.5, rz: 7.5, speed: 1.7, offset: Math.PI },
+                { cx: 0, cz: -4, rx: 11.0, rz: 4.5, speed: 1.35, offset: 1.2 },
+                { cx: 22, cz: 18, rx: 6.5, rz: 6.5, speed: 1.45, offset: 2.1 }
             ];
-            bugRoutes.forEach(route => {
-                const bugMesh = new THREE.Mesh(
-                    new THREE.OctahedronGeometry(0.68, 1),
-                    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.45 })
+
+            droneSpecs.forEach(ds => {
+                const droneGroup = new THREE.Group();
+                const core = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.62, 12, 12),
+                    new THREE.MeshLambertMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.4 })
                 );
-                bugMesh.position.set(route.ax, 1.15, route.az);
-                bugMesh.castShadow = true;
-                scene.add(bugMesh);
-                hazards.push({
-                    mesh: bugMesh,
-                    kind: 'bug',
-                    ax: route.ax,
-                    az: route.az,
-                    bx: route.bx,
-                    bz: route.bz,
-                    speed: route.speed,
-                    dir: 1
-                });
+                droneGroup.add(core);
+
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.88, 0.1, 8, 18),
+                    new THREE.MeshBasicMaterial({ color: 0xfca5a5 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                droneGroup.add(ring);
+
+                droneGroup.position.set(ds.cx, 1.1, ds.cz);
+                scene.add(droneGroup);
+                hazards.push({ mesh: droneGroup, ...ds });
             });
 
-            // Scope Creep Spinner Ungu
-            const spinners = [
-                { x: -22, z: 0 },
-                { x: 0, z: -15 }
+            // Power-Up Buff: Kopi Fokus (Speed) & Unit Test Shield
+            const buffSpecs = [
+                { x: -12, y: 1.0, z: 4, type: 'speed', color: 0x10b981 },
+                { x: 12, y: 1.0, z: -4, type: 'shield', color: 0x06b6d4 },
+                { x: 0, y: 1.0, z: -16, type: 'speed', color: 0x10b981 }
             ];
-            spinners.forEach(sp => {
-                const bar = new THREE.Mesh(
-                    new THREE.BoxGeometry(5.2, 0.55, 0.55),
-                    new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0x6b21a8, emissiveIntensity: 0.35 })
-                );
-                bar.position.set(sp.x, 1.0, sp.z);
-                bar.castShadow = true;
-                scene.add(bar);
-                hazards.push({
-                    mesh: bar,
-                    kind: 'spinner',
-                    x: sp.x,
-                    z: sp.z,
-                    radius: 2.5
-                });
-            });
 
-            // Power-Up Kopi Fokus & Unit Test Shield
-            const boostSpecs = [
-                { x: -10, y: 1.1, z: 18, kind: 'coffee', color: 0x10b981 },
-                { x: 10, y: 1.1, z: -18, kind: 'shield', color: 0x06b6d4 },
-                { x: 0, y: 1.1, z: 12, kind: 'coffee', color: 0x10b981 }
-            ];
-            boostSpecs.forEach(b => {
+            buffSpecs.forEach((bs, idx) => {
                 const mesh = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.45, 0.45, 0.75, 16),
-                    new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.35 })
+                    new THREE.CylinderGeometry(0.45, 0.45, 0.8, 12),
+                    new THREE.MeshLambertMaterial({
+                        color: bs.color,
+                        emissive: bs.color,
+                        emissiveIntensity: 0.35
+                    })
                 );
-                mesh.position.set(b.x, b.y, b.z);
-                mesh.castShadow = true;
+                mesh.position.set(bs.x, bs.y, bs.z);
                 scene.add(mesh);
-                powerUps.push({ mesh, baseY: b.y, kind: b.kind, active: true });
+                powerUps.push({ mesh, baseY: bs.y, type: bs.type, phaseOffset: idx * 1.4, active: true });
             });
         }
 
-        // ----------------------------------------------------------------------------
-        // 7. MANAJEMEN ALUR GAME, KUIS STUDI KASUS & REKAM HASIL
-        // ----------------------------------------------------------------------------
-        function startNewSession(nim, nama) {
-            sound.init();
-            const pkgIdx = computePackageIndexFromNIM(nim);
-            currentStudent = { nim, nama, packageIndex: pkgIdx };
-            latestCompletedRecord = null;
+        function spawnBurst(pos, colorHex) {
+            const count = IS_MOBILE_DEVICE ? 8 : 14;
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.22, 0.22, 0.22),
+                    new THREE.MeshBasicMaterial({ color: colorHex })
+                );
+                p.position.copy(pos);
+                scene.add(p);
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const spd = 2.5 + Math.random() * 3.5;
+                burstParticles.push({
+                    mesh: p,
+                    vel: new THREE.Vector3(Math.cos(angle) * spd, 2.8 + Math.random() * 2.5, Math.sin(angle) * spd),
+                    life: 0.55
+                });
+            }
+        }
 
+        function showFloatingToast(text, bgColor = '#2563eb') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = 'toast-popup fixed left-1/2 top-24 sm:top-28 px-4 py-2 rounded-full text-white font-extrabold text-xs sm:text-sm shadow-xl';
+            el.style.backgroundColor = bgColor;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1550);
+        }
+
+        // ----------------------------------------------------------------------------
+        // 7. FISIKA KARAKTER, KOLEKSI ITEM, KUIS 5 SOAL PER FASE (ACAK OPSI) & HUD
+        // ----------------------------------------------------------------------------
+        function getGroundHeightAt(x, z) {
+            let maxH = 0;
+            const radius = 0.42;
+            for (let i = 0; i < colliders.length; i++) {
+                const c = colliders[i];
+                if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+                    if (playerState.pos.y >= c.topY - 0.55 && c.topY > maxH) {
+                        maxH = c.topY;
+                    }
+                }
+            }
+            return maxH;
+        }
+
+        function resetPlayerPosition() {
+            playerState.pos.set(0, 0.2, 28);
+            playerState.vel.set(0, 0, 0);
+            playerState.onGround = true;
+            if (playerGroup) playerGroup.position.copy(playerState.pos);
+            showFloatingToast('Posisi karakter direset ke Plaza Utama', '#334155');
+        }
+
+        function updatePlayer(dt, elapsed) {
+            if (!playerGroup) return;
+
+            if (speedBuffTimer > 0) speedBuffTimer = Math.max(0, speedBuffTimer - dt);
+            if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+
+            const moveSpeed = speedBuffTimer > 0 ? 15.2 : 11.4;
+            let moveX = 0;
+            let moveZ = 0;
+            if (inputState.forward) moveZ -= 1;
+            if (inputState.backward) moveZ += 1;
+            if (inputState.left) moveX -= 1;
+            if (inputState.right) moveX += 1;
+
+            const isMoving = moveX !== 0 || moveZ !== 0;
+            if (isMoving) {
+                const len = Math.hypot(moveX, moveZ);
+                moveX /= len;
+                moveZ /= len;
+
+                // Orientasi gerakan mengikuti sudut kamera saat ini
+                const sinY = Math.sin(cameraYaw);
+                const cosY = Math.cos(cameraYaw);
+                const worldX = moveX * cosY + moveZ * sinY;
+                const worldZ = moveZ * cosY - moveX * sinY;
+
+                playerState.pos.x += worldX * moveSpeed * dt;
+                playerState.pos.z += worldZ * moveSpeed * dt;
+
+                const targetAngle = Math.atan2(worldX, worldZ);
+                let diff = targetAngle - playerState.facingAngle;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                playerState.facingAngle += diff * Math.min(1, dt * 14);
+            }
+
+            // Batas arena kampus
+            playerState.pos.x = Math.max(-38.5, Math.min(38.5, playerState.pos.x));
+            playerState.pos.z = Math.max(-38.5, Math.min(38.5, playerState.pos.z));
+
+            // Lompatan & Gravitasi
+            if (inputState.jumpPressed && playerState.onGround) {
+                playerState.vel.y = 12.2;
+                playerState.onGround = false;
+                sound.playJump();
+            }
+            inputState.jumpPressed = false;
+
+            playerState.vel.y -= 28.0 * dt;
+            playerState.pos.y += playerState.vel.y * dt;
+
+            const groundH = getGroundHeightAt(playerState.pos.x, playerState.pos.z);
+            if (playerState.pos.y <= groundH) {
+                playerState.pos.y = groundH;
+                playerState.vel.y = 0;
+                playerState.onGround = true;
+            } else {
+                playerState.onGround = false;
+            }
+
+            playerGroup.position.copy(playerState.pos);
+            playerGroup.rotation.y = playerState.facingAngle;
+
+            // Efek kedip saat kebal sementara setelah terkena bug
+            playerGroup.visible = invulnTimer > 0 ? Math.floor(elapsed * 16) % 2 === 0 : true;
+
+            // Animasi ayunan tangan & kaki
+            if (isMoving && playerState.onGround) {
+                playerState.walkCycle += dt * 13;
+                const swing = Math.sin(playerState.walkCycle) * 0.65;
+                playerParts.leftLeg.rotation.x = swing;
+                playerParts.rightLeg.rotation.x = -swing;
+                playerParts.leftArm.rotation.x = -swing * 0.85;
+                playerParts.rightArm.rotation.x = swing * 0.85;
+            } else {
+                playerParts.leftLeg.rotation.x *= 0.8;
+                playerParts.rightLeg.rotation.x *= 0.8;
+                playerParts.leftArm.rotation.x *= 0.8;
+                playerParts.rightArm.rotation.x *= 0.8;
+            }
+
+            // Bayangan di permukaan bawah karakter
+            if (playerShadow) {
+                playerShadow.position.set(playerState.pos.x, groundH + 0.03, playerState.pos.z);
+                const heightAbove = Math.max(0, playerState.pos.y - groundH);
+                const s = Math.max(0.45, 1 - heightAbove * 0.1);
+                playerShadow.scale.set(s, s, 1);
+            }
+
+            // Kompas Penunjuk Arah ke Zona Fase Aktif
+            const activePhase = CAPSTONE_PHASES[currentPhaseIdx];
+            if (playerPointer && activePhase) {
+                const dx = activePhase.zonePos.x - playerState.pos.x;
+                const dz = activePhase.zonePos.z - playerState.pos.z;
+                const worldAngleToZone = Math.atan2(dx, dz);
+                playerPointer.rotation.z = -(worldAngleToZone - playerState.facingAngle);
+                playerPointer.position.y = 2.95 + Math.sin(elapsed * 4) * 0.08;
+            }
+        }
+
+        function updateEntities(dt, elapsed) {
+            const phase = CAPSTONE_PHASES[currentPhaseIdx];
+            if (!phase) return;
+
+            // Animasi & deteksi pengambilan item fase
+            for (let i = 0; i < dynamicEntities.length; i++) {
+                const item = dynamicEntities[i];
+                if (item.collected) continue;
+
+                item.mesh.rotation.y = elapsed * 2.2 + item.phaseOffset;
+                item.mesh.position.y = item.baseY + Math.sin(elapsed * 3.2 + item.phaseOffset) * 0.18;
+
+                const dist = playerState.pos.distanceTo(item.mesh.position);
+                if (dist < 1.65) {
+                    item.collected = true;
+                    item.mesh.visible = false;
+                    phaseCollected++;
+                    score += 120;
+                    sound.playCollect();
+                    spawnBurst(item.mesh.position, phase.beaconHex);
+                    showFloatingToast(`+120 Poin • ${phase.title} (${phaseCollected}/${phase.target})`, '#0284c7');
+                    updateHUD();
+
+                    if (phaseCollected >= phase.target) {
+                        setTimeout(() => {
+                            if (gameState === 'PLAYING') {
+                                triggerPhaseQuiz(currentPhaseIdx);
+                            }
+                        }, 320);
+                        return;
+                    }
+                }
+            }
+
+            // Patroli Drone Bug & Tabrakan
+            for (let i = 0; i < hazards.length; i++) {
+                const h = hazards[i];
+                const ang = elapsed * h.speed + h.offset;
+                h.mesh.position.x = h.cx + Math.cos(ang) * h.rx;
+                h.mesh.position.z = h.cz + Math.sin(ang) * h.rz;
+                h.mesh.rotation.y = -ang;
+
+                if (invulnTimer <= 0 && playerState.pos.distanceTo(h.mesh.position) < 1.35) {
+                    if (shieldCharges > 0) {
+                        shieldCharges--;
+                        invulnTimer = 1.6;
+                        sound.playPowerUp();
+                        spawnBurst(playerState.pos, 0x06b6d4);
+                        showFloatingToast('🛡️ Unit Test Shield menahan serangan Bug!', '#0891b2');
+                        updateHUD();
+                    } else {
+                        integrity = Math.max(0, integrity - 1);
+                        invulnTimer = 2.0;
+                        score = Math.max(0, score - 80);
+                        sound.playHit();
+                        spawnBurst(playerState.pos, 0xef4444);
+                        showFloatingToast('💥 Terkena Bug Drone! Integritas -1', '#dc2626');
+                        updateHUD();
+
+                        if (integrity <= 0) {
+                            finishSimulation(false, 'Integritas Sistem Habis Akibat Serangan Bug');
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Power-Up Buff
+            for (let i = 0; i < powerUps.length; i++) {
+                const p = powerUps[i];
+                if (!p.active) continue;
+                p.mesh.rotation.y = elapsed * 2.5;
+                p.mesh.position.y = p.baseY + Math.sin(elapsed * 3 + p.phaseOffset) * 0.15;
+
+                if (playerState.pos.distanceTo(p.mesh.position) < 1.45) {
+                    p.active = false;
+                    p.mesh.visible = false;
+                    sound.playPowerUp();
+                    if (p.type === 'speed') {
+                        speedBuffTimer = 14;
+                        spawnBurst(p.mesh.position, 0x10b981);
+                        showFloatingToast('☕ Kopi Fokus Aktif! Kecepatan +35% (14 detik)', '#059669');
+                    } else {
+                        shieldCharges++;
+                        spawnBurst(p.mesh.position, 0x06b6d4);
+                        showFloatingToast('🛡️ Unit Test Shield diperoleh!', '#0891b2');
+                    }
+                    updateHUD();
+                }
+            }
+
+            // Animasi Beacon Zona
+            if (beaconRing) {
+                const s = 1 + Math.sin(elapsed * 3.5) * 0.08;
+                beaconRing.scale.set(s, s, 1);
+            }
+
+            // Partikel ledakan skor
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const bp = burstParticles[i];
+                bp.life -= dt;
+                bp.vel.y -= 9.8 * dt;
+                bp.mesh.position.addScaledVector(bp.vel, dt);
+                bp.mesh.scale.setScalar(Math.max(0.01, bp.life * 1.8));
+                if (bp.life <= 0) {
+                    scene.remove(bp.mesh);
+                    burstParticles.splice(i, 1);
+                }
+            }
+
+            if (ambientParticles) {
+                ambientParticles.rotation.y = elapsed * 0.03;
+            }
+        }
+
+        function updateCamera() {
+            if (!camera) return;
+            const horizDist = Math.cos(cameraPitch) * cameraDistance;
+            const vertDist = Math.sin(cameraPitch) * cameraDistance;
+            const targetX = playerState.pos.x + Math.sin(cameraYaw) * horizDist;
+            const targetZ = playerState.pos.z + Math.cos(cameraYaw) * horizDist;
+            const targetY = Math.max(2.4, playerState.pos.y + 1.8 + vertDist);
+
+            camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.16);
+            camera.lookAt(playerState.pos.x, playerState.pos.y + 1.5, playerState.pos.z);
+        }
+
+        function shuffleQuestionOptions(rawQ) {
+            const indexed = rawQ.options.map((text, idx) => ({
+                text,
+                isCorrect: idx === rawQ.correctIndex
+            }));
+            // Fisher-Yates Shuffle agar posisi jawaban benar selalu acak
+            for (let i = indexed.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = indexed[i];
+                indexed[i] = indexed[j];
+                indexed[j] = tmp;
+            }
+            return {
+                phaseLabel: rawQ.phaseLabel,
+                question: rawQ.question,
+                options: indexed.map(item => item.text),
+                correctIndex: indexed.findIndex(item => item.isCorrect),
+                explanation: rawQ.explanation
+            };
+        }
+
+        function triggerPhaseQuiz(phaseIdx) {
+            gameState = 'QUIZ_MODAL';
+            currentPhaseQuestionIdx = 0;
+            sound.playPhaseComplete();
+            renderCurrentQuestion();
+            document.getElementById('decision-modal').classList.remove('hidden');
+        }
+
+        function renderCurrentQuestion() {
+            quizAnswered = false;
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
+            const rawQuestion = pkg.phases[currentPhaseIdx][currentPhaseQuestionIdx];
+            activeQuestion = shuffleQuestionOptions(rawQuestion);
+
+            const phase = CAPSTONE_PHASES[currentPhaseIdx];
+            document.getElementById('quiz-phase-pill').textContent = `Fase ${phase.id}: ${phase.title}`;
+            document.getElementById('quiz-question-progress-pill').textContent = `Soal ${currentPhaseQuestionIdx + 1} dari 5`;
+            document.getElementById('quiz-package-pill').textContent = `Paket #${pkg.id}`;
+            document.getElementById('quiz-case-title').textContent = `Studi Kasus: ${pkg.title}`;
+            document.getElementById('quiz-question-text').textContent = activeQuestion.question;
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            feedbackBox.classList.add('hidden');
+            const continueBtn = document.getElementById('btn-continue-after-quiz');
+            continueBtn.classList.add('hidden');
+
+            const optionsContainer = document.getElementById('quiz-options-container');
+            optionsContainer.innerHTML = '';
+
+            const letters = ['A', 'B', 'C', 'D'];
+            activeQuestion.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left p-3.5 rounded-2xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50/70 bg-white transition flex items-start gap-3 cursor-pointer';
+                btn.innerHTML = `
+                    <span class="shrink-0 w-7 h-7 rounded-lg bg-slate-100 text-slate-800 font-mono-tech font-extrabold text-xs flex items-center justify-center border border-slate-300">${letters[idx]}</span>
+                    <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug pt-0.5">${optText}</span>
+                `;
+                btn.addEventListener('click', () => handleOptionSelect(idx, btn));
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleOptionSelect(selectedIdx, selectedBtn) {
+            if (quizAnswered || !activeQuestion) return;
+            quizAnswered = true;
+
+            const isCorrect = selectedIdx === activeQuestion.correctIndex;
+            const optionsContainer = document.getElementById('quiz-options-container');
+            const buttons = Array.from(optionsContainer.querySelectorAll('button'));
+
+            buttons.forEach((b, idx) => {
+                b.disabled = true;
+                b.classList.remove('hover:border-blue-500', 'hover:bg-blue-50/70');
+                if (idx === activeQuestion.correctIndex) {
+                    b.classList.remove('border-slate-200', 'bg-white');
+                    b.classList.add('border-emerald-500', 'bg-emerald-50');
+                } else if (idx === selectedIdx && !isCorrect) {
+                    b.classList.remove('border-slate-200', 'bg-white');
+                    b.classList.add('border-rose-500', 'bg-rose-50');
+                }
+            });
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            const feedbackHeader = document.getElementById('quiz-feedback-header');
+            const feedbackExp = document.getElementById('quiz-feedback-explanation');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-950', 'bg-rose-50', 'border-rose-300', 'text-rose-950');
+
+            if (isCorrect) {
+                quizCorrectCount++;
+                score += 180;
+                sound.playCorrectAnswer();
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-950');
+                feedbackHeader.textContent = '✅ Jawaban Tepat! (+180 Poin Evaluasi)';
+            } else {
+                sound.playWrongAnswer();
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-950');
+                feedbackHeader.textContent = '❌ Kurang Tepat — Simak Pembahasan Teknis:';
+            }
+            feedbackExp.textContent = activeQuestion.explanation;
+
+            const continueBtn = document.getElementById('btn-continue-after-quiz');
+            if (currentPhaseQuestionIdx < 4) {
+                continueBtn.textContent = `Lanjut ke Soal ${currentPhaseQuestionIdx + 2} dari 5 ➡️`;
+            } else if (currentPhaseIdx < CAPSTONE_PHASES.length - 1) {
+                continueBtn.textContent = `Lanjut ke Fase ${currentPhaseIdx + 2}: ${CAPSTONE_PHASES[currentPhaseIdx + 1].title} 🚀`;
+            } else {
+                continueBtn.textContent = '🏆 Selesaikan Sidang Capstone & Lihat Nilai Akhir';
+            }
+            continueBtn.classList.remove('hidden');
+            updateHUD();
+        }
+
+        function updateHUD() {
+            const phase = CAPSTONE_PHASES[currentPhaseIdx] || CAPSTONE_PHASES[0];
+            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex] || CAPSTONE_CASE_PACKAGES[0];
+
+            document.getElementById('hud-student-nim').textContent = `NIM: ${currentStudent.nim}`;
+            document.getElementById('hud-student-name').textContent = currentStudent.nama;
+            document.getElementById('hud-package-label').textContent = `Paket #${pkg.id}: ${pkg.title}`;
+            document.getElementById('hud-quiz-score').textContent = `${quizCorrectCount} / 25 Benar`;
+
+            const badge = document.getElementById('hud-phase-badge');
+            badge.textContent = phase.badge;
+            badge.className = `shrink-0 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white ${phase.badgeColor}`;
+
+            document.getElementById('hud-phase-title').textContent = phase.title;
+            document.getElementById('hud-phase-desc').textContent = phase.desc;
+            document.getElementById('hud-obj-counter').textContent = `${phaseCollected} / ${phase.target}`;
+
+            const pct = Math.min(100, Math.round((phaseCollected / phase.target) * 100));
+            document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+
+            // Hearts
+            const heartsEl = document.getElementById('hud-hearts');
+            heartsEl.innerHTML = Array.from({ length: 5 }, (_, i) => i < integrity ? '❤️' : '🖤').join('');
+
+            // Buffs
+            const buffsEl = document.getElementById('hud-buffs');
+            const speedEl = document.getElementById('buff-speed');
+            const shieldEl = document.getElementById('buff-shield');
+            if (speedBuffTimer > 0 || shieldCharges > 0) {
+                buffsEl.classList.remove('hidden');
+                speedEl.classList.toggle('hidden', speedBuffTimer <= 0);
+                if (speedBuffTimer > 0) speedEl.textContent = `☕ ${Math.ceil(speedBuffTimer)}d`;
+                shieldEl.classList.toggle('hidden', shieldCharges <= 0);
+                if (shieldCharges > 0) shieldEl.textContent = `🛡️ x${shieldCharges}`;
+            } else {
+                buffsEl.classList.add('hidden');
+            }
+
+            document.getElementById('hud-score').textContent = score;
+
+            const mins = Math.floor(Math.max(0, timeRemaining) / 60);
+            const secs = Math.floor(Math.max(0, timeRemaining) % 60);
+            const timerEl = document.getElementById('hud-timer');
+            timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            if (timeRemaining <= 45) {
+                timerEl.classList.add('text-rose-400');
+                timerEl.classList.remove('text-white');
+            } else {
+                timerEl.classList.remove('text-rose-400');
+                timerEl.classList.add('text-white');
+            }
+        }
+
+        function startNewSimulation() {
+            sound.init();
             currentPhaseIdx = 0;
             currentPhaseQuestionIdx = 0;
             phaseCollected = 0;
@@ -2552,23 +3107,19 @@
             quizCorrectCount = 0;
             timeRemaining = TOTAL_TIME;
             timerAccumulator = 0;
-            buffSpeedTimer = 0;
-            hasShield = false;
-            invulnerableTimer = 0;
+            speedBuffTimer = 0;
+            shieldCharges = 0;
+            invulnTimer = 0;
 
-            playerState.pos.set(0, 0, 26);
+            playerState.pos.set(0, 0.2, 28);
             playerState.vel.set(0, 0, 0);
             playerState.facingAngle = Math.PI;
             cameraYaw = 0;
+            cameraPitch = 0.44;
 
             clearDynamicEntities();
-            spawnArenaHazardsAndPowerUps();
             spawnPhaseCollectibles(0);
-
-            const pkg = CAPSTONE_CASE_PACKAGES[pkgIdx];
-            document.getElementById('hud-student-nim').textContent = `NIM: ${nim}`;
-            document.getElementById('hud-student-name').textContent = nama;
-            document.getElementById('hud-package-label').textContent = `Paket #${pkg.id}: ${pkg.title}`;
+            spawnArenaHazardsAndPowerUps();
 
             document.getElementById('start-screen').classList.add('hidden');
             document.getElementById('end-screen').classList.add('hidden');
@@ -2577,227 +3128,62 @@
             document.getElementById('touch-controls').classList.remove('hidden');
 
             gameState = 'PLAYING';
+            lastRenderW = 0;
+            lastRenderH = 0;
+            syncRendererSize();
             updateHUD();
+            if (renderer && scene && camera) {
+                updateCamera();
+                renderer.render(scene, camera);
+            }
             showFloatingToast(`Mulai Fase 1: ${CAPSTONE_PHASES[0].title}`, '#3b82f6');
         }
 
-        function updateHUD() {
-            const phase = CAPSTONE_PHASES[currentPhaseIdx] || CAPSTONE_PHASES[CAPSTONE_PHASES.length - 1];
-            const badge = document.getElementById('hud-phase-badge');
-            badge.textContent = phase.badge;
-            badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider text-white ${phase.badgeColor}`;
-
-            document.getElementById('hud-phase-title').textContent = phase.title;
-            document.getElementById('hud-phase-desc').textContent = phase.desc;
-            document.getElementById('hud-obj-counter').textContent = `${phaseCollected} / ${phase.target}`;
-            document.getElementById('hud-progress-bar').style.width = `${Math.min(100, (phaseCollected / phase.target) * 100)}%`;
-
-            document.getElementById('hud-score').textContent = score;
-            document.getElementById('hud-quiz-score').textContent = `${quizCorrectCount} / 25 Benar`;
-
-            // Timer format MM:SS
-            const mins = Math.floor(Math.max(0, timeRemaining) / 60);
-            const secs = Math.floor(Math.max(0, timeRemaining) % 60);
-            const timerEl = document.getElementById('hud-timer');
-            timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-            timerEl.className = timeRemaining <= 30
-                ? 'font-mono-tech text-sm sm:text-base font-extrabold text-rose-400 animate-pulse'
-                : 'font-mono-tech text-sm sm:text-base font-extrabold text-white';
-
-            // Hearts
-            const heartsEl = document.getElementById('hud-hearts');
-            let heartsHtml = '';
-            for (let i = 0; i < 5; i++) {
-                heartsHtml += i < integrity ? '<span>❤️</span>' : '<span class="opacity-30">🖤</span>';
-            }
-            heartsEl.innerHTML = heartsHtml;
-
-            // Buffs
-            const buffBox = document.getElementById('hud-buffs');
-            const speedBadge = document.getElementById('buff-speed');
-            const shieldBadge = document.getElementById('buff-shield');
-            if (buffSpeedTimer > 0 || hasShield) {
-                buffBox.classList.remove('hidden');
-                speedBadge.classList.toggle('hidden', buffSpeedTimer <= 0);
-                shieldBadge.classList.toggle('hidden', !hasShield);
-            } else {
-                buffBox.classList.add('hidden');
-            }
-            if (playerParts.shieldSphere) {
-                playerParts.shieldSphere.visible = hasShield;
-            }
-        }
-
-        // Mengacak posisi pilihan jawaban A, B, C, D menggunakan Fisher-Yates Shuffle
-        function buildShuffledQuestion(qObj) {
-            const indexed = qObj.options.map((text, idx) => ({
-                text,
-                isCorrect: idx === qObj.correctIndex
-            }));
-            for (let i = indexed.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                const temp = indexed[i];
-                indexed[i] = indexed[j];
-                indexed[j] = temp;
-            }
-            const newCorrectIndex = indexed.findIndex(item => item.isCorrect);
-            return {
-                ...qObj,
-                shuffledOptions: indexed.map(item => item.text),
-                shuffledCorrectIndex: newCorrectIndex
-            };
-        }
-
-        function triggerPhaseCaseQuiz(phaseIdx) {
-            gameState = 'QUIZ_MODAL';
-            keys.up = keys.down = keys.left = keys.right = false;
-            currentPhaseQuestionIdx = 0;
-            renderCurrentPhaseQuestion();
-            document.getElementById('decision-modal').classList.remove('hidden');
-        }
-
-        function renderCurrentPhaseQuestion() {
-            quizAnswered = false;
-            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
-            const phaseQuestions = pkg.phases[currentPhaseIdx];
-            const rawQ = phaseQuestions[currentPhaseQuestionIdx];
-            const qObj = buildShuffledQuestion(rawQ);
-            activeQuestion = qObj;
-
-            document.getElementById('quiz-phase-pill').textContent = qObj.phaseLabel;
-            document.getElementById('quiz-question-progress-pill').textContent = `Soal ${currentPhaseQuestionIdx + 1} dari ${phaseQuestions.length}`;
-            document.getElementById('quiz-package-pill').textContent = `Paket #${pkg.id}`;
-            document.getElementById('quiz-case-title').textContent = `Studi Kasus: ${pkg.title}`;
-            document.getElementById('quiz-question-text').textContent = qObj.question;
-
-            const feedbackBox = document.getElementById('quiz-feedback-box');
-            feedbackBox.classList.add('hidden');
-            const continueBtn = document.getElementById('btn-continue-after-quiz');
-            continueBtn.classList.add('hidden');
-
-            if (currentPhaseQuestionIdx < phaseQuestions.length - 1) {
-                continueBtn.textContent = `Lanjut ke Soal ${currentPhaseQuestionIdx + 2} / ${phaseQuestions.length} ➡️`;
-            } else if (currentPhaseIdx < CAPSTONE_PHASES.length - 1) {
-                continueBtn.textContent = 'Lanjutkan ke Fase Berikutnya ➡️';
-            } else {
-                continueBtn.textContent = 'Lihat Hasil Akhir & Rekap Nilai 🏆';
-            }
-
-            const optionsContainer = document.getElementById('quiz-options-container');
-            optionsContainer.innerHTML = '';
-            const letters = ['A', 'B', 'C', 'D'];
-
-            qObj.shuffledOptions.forEach((optText, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'w-full text-left p-3.5 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/70 bg-white transition flex items-start gap-3 cursor-pointer';
-                btn.innerHTML = `
-                    <span class="shrink-0 w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-mono-tech font-extrabold text-xs flex items-center justify-center border border-slate-300">${letters[idx]}</span>
-                    <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">${optText}</span>
-                `;
-                btn.addEventListener('click', () => handleQuizOptionSelect(idx, btn));
-                optionsContainer.appendChild(btn);
-            });
-        }
-
-        function handleQuizOptionSelect(selectedIdx, clickedBtn) {
-            if (quizAnswered || !activeQuestion) return;
-            quizAnswered = true;
-
-            const isCorrect = selectedIdx === activeQuestion.shuffledCorrectIndex;
-            const optionBtns = document.getElementById('quiz-options-container').querySelectorAll('button');
-            optionBtns.forEach((b, i) => {
-                b.disabled = true;
-                b.classList.remove('hover:border-indigo-500', 'hover:bg-indigo-50/70', 'cursor-pointer');
-                if (i === activeQuestion.shuffledCorrectIndex) {
-                    b.classList.add('border-emerald-500', 'bg-emerald-50');
-                } else if (i === selectedIdx && !isCorrect) {
-                    b.classList.add('border-rose-500', 'bg-rose-50');
-                } else {
-                    b.classList.add('opacity-60');
-                }
-            });
-
-            const feedbackBox = document.getElementById('quiz-feedback-box');
-            const feedbackHeader = document.getElementById('quiz-feedback-header');
-            const feedbackExpl = document.getElementById('quiz-feedback-explanation');
-
-            feedbackBox.classList.remove('hidden');
-            if (isCorrect) {
-                sound.playCorrectAnswer();
-                quizCorrectCount++;
-                score += 100;
-                hasShield = true;
-                feedbackBox.className = 'rounded-2xl p-4 mb-4 border-2 border-emerald-300 bg-emerald-50 text-emerald-950 text-sm';
-                feedbackHeader.textContent = '✅ Analisis Tepat! (+100 Poin & Bonus 🛡️ Unit Test Shield)';
-            } else {
-                sound.playWrongAnswer();
-                feedbackBox.className = 'rounded-2xl p-4 mb-4 border-2 border-rose-300 bg-rose-50 text-rose-950 text-sm';
-                feedbackHeader.textContent = '❌ Kurang Tepat — Simak Pembahasan Teknis Berikut:';
-            }
-            feedbackExpl.textContent = activeQuestion.explanation;
-
-            updateHUD();
-            document.getElementById('btn-continue-after-quiz').classList.remove('hidden');
-        }
-
-        function advanceAfterQuiz() {
-            const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
-            const phaseQuestions = pkg.phases[currentPhaseIdx];
-
-            if (currentPhaseQuestionIdx < phaseQuestions.length - 1) {
-                currentPhaseQuestionIdx++;
-                renderCurrentPhaseQuestion();
-                return;
-            }
-
-            document.getElementById('decision-modal').classList.add('hidden');
-            if (currentPhaseIdx < CAPSTONE_PHASES.length - 1) {
-                currentPhaseIdx++;
-                currentPhaseQuestionIdx = 0;
-                phaseCollected = 0;
-                spawnPhaseCollectibles(currentPhaseIdx);
-                gameState = 'PLAYING';
-                updateHUD();
-                sound.playPhaseComplete();
-                showFloatingToast(`Memasuki ${CAPSTONE_PHASES[currentPhaseIdx].title}!`, '#8b5cf6');
-            } else {
-                finishSimulation(true);
-            }
-        }
-
-        function finishSimulation(completedAll) {
+        function finishSimulation(completedAll, reasonText = '') {
             if (gameState === 'ENDED') return;
             gameState = 'ENDED';
-            keys.up = keys.down = keys.left = keys.right = false;
 
-            document.getElementById('hud-top').classList.add('hidden');
-            document.getElementById('touch-controls').classList.add('hidden');
             document.getElementById('decision-modal').classList.add('hidden');
+            document.getElementById('touch-controls').classList.add('hidden');
 
-            const timeBonus = completedAll ? Math.max(0, Math.floor(timeRemaining)) * 2 : 0;
-            const integrityBonus = integrity * 60;
-            const finalScore = score + timeBonus + integrityBonus;
+            if (completedAll) {
+                const timeBonus = Math.max(0, Math.floor(timeRemaining) * 3);
+                const integrityBonus = integrity * 100;
+                score += timeBonus + integrityBonus;
+                sound.playVictory();
+            } else {
+                sound.playWrongAnswer();
+            }
 
-            const elapsedSecs = Math.max(1, TOTAL_TIME - Math.floor(timeRemaining));
-            const durMins = Math.floor(elapsedSecs / 60);
-            const durSecs = elapsedSecs % 60;
+            const elapsedSeconds = Math.max(1, TOTAL_TIME - Math.floor(timeRemaining));
+            const durMins = Math.floor(elapsedSeconds / 60);
+            const durSecs = elapsedSeconds % 60;
             const durationStr = `${String(durMins).padStart(2, '0')}:${String(durSecs).padStart(2, '0')}`;
 
-            // Perhitungan Nilai Angka (0-100) & Grade Akademik untuk 25 Soal
-            const totalQuestions = 25;
-            const quizPct = (quizCorrectCount / totalQuestions) * 65;
+            // Perhitungan Nilai Akhir (0 - 100) berbasis ketepatan 25 soal (70%) + kelengkapan fase & integritas (30%)
+            const quizPct = (quizCorrectCount / 25) * 70;
             const phasePct = ((completedAll ? 5 : currentPhaseIdx) / 5) * 20;
-            const qualityPct = (integrity / 5) * 15;
-            const numericScore = Math.min(100, Math.round(quizPct + phasePct + qualityPct));
+            const integrityPct = (integrity / 5) * 10;
+            const numericGrade = Math.min(100, Math.round(quizPct + phasePct + integrityPct));
 
-            let grade = 'D';
-            let predicate = 'Perlu Perbaikan Arsitektur & Analisis';
-            if (numericScore >= 85) { grade = 'A'; predicate = 'Sangat Memuaskan (Siap Hilirisasi)'; }
-            else if (numericScore >= 78) { grade = 'AB'; predicate = 'Memuaskan (Prototipe Matang)'; }
-            else if (numericScore >= 70) { grade = 'B'; predicate = 'Baik (Memenuhi Standar Capstone)'; }
-            else if (numericScore >= 60) { grade = 'BC'; predicate = 'Cukup Baik (Revisi Minor)'; }
-            else if (numericScore >= 50) { grade = 'C'; predicate = 'Cukup (Perlu Penguatan QA)'; }
+            let gradeLetter = 'D';
+            let predicate = 'Perlu Perbaikan Substansial';
+            if (numericGrade >= 85) {
+                gradeLetter = 'A';
+                predicate = 'Sangat Memuaskan (Siap Hilirisasi)';
+            } else if (numericGrade >= 78) {
+                gradeLetter = 'AB';
+                predicate = 'Memuaskan (Lulus Baik)';
+            } else if (numericGrade >= 70) {
+                gradeLetter = 'B';
+                predicate = 'Baik (Lulus dengan Revisi Minor)';
+            } else if (numericGrade >= 60) {
+                gradeLetter = 'BC';
+                predicate = 'Cukup (Perlu Penguatan Konsep)';
+            } else if (numericGrade >= 50) {
+                gradeLetter = 'C';
+                predicate = 'Lulus Bersyarat (Remedial Evaluasi)';
+            }
 
             const pkg = CAPSTONE_CASE_PACKAGES[currentStudent.packageIndex];
             const timestampStr = formatIndonesianDateTime(new Date());
@@ -2807,401 +3193,125 @@
                 timestamp: timestampStr,
                 nim: currentStudent.nim,
                 nama: currentStudent.nama,
-                paketNo: pkg.id,
+                paketNo: `Paket #${pkg.id}`,
                 paketJudul: pkg.title,
-                skor: finalScore,
-                benar: `${quizCorrectCount}/${totalQuestions}`,
+                skor: score,
+                benar: `${quizCorrectCount}/25`,
                 durasi: durationStr,
-                nilaiAngka: numericScore,
-                grade: grade,
-                status: completedAll ? 'Lulus Expo' : 'Waktu/Integritas Habis',
+                nilaiAngka: numericGrade,
+                grade: `${gradeLetter} (${numericGrade})`,
+                status: completedAll ? predicate : `${predicate} (${reasonText})`,
                 syncedToSheet: false
             };
 
             latestCompletedRecord = record;
-            const savedOk = saveRecordToStorage(record);
-
-            // Kirim otomatis ke Google Spreadsheet di latar belakang jika webhook aktif
+            saveRecordToStorage(record);
             sendRecordToGoogleSheet(record, true);
 
-            if (completedAll) {
-                sound.playVictory();
-                document.getElementById('end-badge').textContent = '🏆 Sidang Capstone Selesai!';
-                document.getElementById('end-badge').className = 'px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-700';
-                document.getElementById('end-title').textContent = 'Prototipe Berhasil Dipresentasikan!';
-            } else {
-                sound.playHit();
-                document.getElementById('end-badge').textContent = '⏱️ Simulasi Berakhir';
-                document.getElementById('end-badge').className = 'px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800';
-                document.getElementById('end-title').textContent = 'Evaluasi Selesai — Rekap Nilai Tercatat';
-            }
-
-            document.getElementById('end-saved-indicator').textContent = savedOk
-                ? '✅ Data Mahasiswa & Nilai Tersimpan Otomatis'
-                : '⚠️ Gagal Menyimpan ke Storage';
-
+            // Perbarui UI Layar Akhir
+            document.getElementById('end-badge').textContent = completedAll
+                ? '🏆 Sidang Capstone Selesai!'
+                : '⏱️ Simulasi Berakhir';
+            document.getElementById('end-title').textContent = completedAll
+                ? 'Prototipe Berhasil Dipresentasikan!'
+                : (reasonText || 'Waktu Evaluasi Habis');
             document.getElementById('res-student-identity').textContent = `${record.nama} (${record.nim})`;
             document.getElementById('res-timestamp').textContent = record.timestamp;
-            document.getElementById('res-package-info').textContent = `Paket #${record.paketNo}: ${record.paketJudul}`;
+            document.getElementById('res-package-info').textContent = `${record.paketNo}: ${record.paketJudul}`;
 
-            document.getElementById('rubric-grade-pill').textContent = `Grade: ${record.grade} (${record.nilaiAngka})`;
+            document.getElementById('rubric-grade-pill').textContent = `Grade: ${record.grade}`;
             document.getElementById('rubric-score').textContent = `${record.skor} Poin`;
-            document.getElementById('rubric-quiz-correct').textContent = `${quizCorrectCount} / ${totalQuestions} Benar`;
+            document.getElementById('rubric-quiz-correct').textContent = `${quizCorrectCount} / 25 Benar`;
             document.getElementById('rubric-duration').textContent = record.durasi;
             document.getElementById('rubric-quality').textContent = `${integrity}/5`;
-            document.getElementById('rubric-predicate').textContent = predicate;
+            document.getElementById('rubric-predicate').textContent = record.status;
 
             document.getElementById('end-screen').classList.remove('hidden');
         }
 
         // ----------------------------------------------------------------------------
-        // 8. FISIKA KARAKTER, DETEKSI TABRAKAN & LOOP ANIMASI THREE.JS
+        // 8. RENDER RIWAYAT ADMIN & LOOP ANIMASI UTAMA
         // ----------------------------------------------------------------------------
-        function getGroundHeightAt(x, z) {
-            let maxH = 0;
-            for (let i = 0; i < colliders.length; i++) {
-                const c = colliders[i];
-                if (x >= c.minX - 0.35 && x <= c.maxX + 0.35 && z >= c.minZ - 0.35 && z <= c.maxZ + 0.35) {
-                    if (playerState.pos.y >= c.maxY - 0.45 && c.maxY > maxH) {
-                        maxH = c.maxY;
-                    }
-                }
-            }
-            for (let i = 0; i < ramps.length; i++) {
-                const r = ramps[i];
-                if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-                    if (r.maxY > maxH) maxH = r.maxY;
-                }
-            }
-            return maxH;
-        }
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-table-body');
+            const totalText = document.getElementById('history-total-text');
+            if (!tbody) return;
 
-        function updatePlayer(dt) {
-            const baseSpeed = buffSpeedTimer > 0 ? 15.5 : 11.2;
-            let moveX = 0;
-            let moveZ = 0;
-            if (keys.up) moveZ -= 1;
-            if (keys.down) moveZ += 1;
-            if (keys.left) moveX -= 1;
-            if (keys.right) moveX += 1;
+            const records = loadSavedRecords();
+            if (totalText) totalText.textContent = records.length;
 
-            const isMoving = moveX !== 0 || moveZ !== 0;
-            if (isMoving) {
-                const len = Math.hypot(moveX, moveZ);
-                moveX /= len;
-                moveZ /= len;
-
-                // Putar vektor gerak sesuai sudut kamera
-                const sinY = Math.sin(cameraYaw);
-                const cosY = Math.cos(cameraYaw);
-                const worldX = moveX * cosY + moveZ * sinY;
-                const worldZ = -moveX * sinY + moveZ * cosY;
-
-                playerState.vel.x = worldX * baseSpeed;
-                playerState.vel.z = worldZ * baseSpeed;
-                playerState.facingAngle = Math.atan2(worldX, worldZ);
-                playerState.walkCycle += dt * (buffSpeedTimer > 0 ? 16 : 12);
-            } else {
-                playerState.vel.x *= Math.pow(0.001, dt);
-                playerState.vel.z *= Math.pow(0.001, dt);
-            }
-
-            // Gravitasi
-            playerState.vel.y -= 28 * dt;
-
-            // Integrasi posisi X & Z dengan batas arena
-            let nextX = Math.max(-39.5, Math.min(39.5, playerState.pos.x + playerState.vel.x * dt));
-            let nextZ = Math.max(-39.5, Math.min(39.5, playerState.pos.z + playerState.vel.z * dt));
-
-            // Cek tabrakan dinding samping objek
-            for (let i = 0; i < colliders.length; i++) {
-                const c = colliders[i];
-                if (playerState.pos.y < c.maxY - 0.35 && playerState.pos.y + 1.8 > c.minY) {
-                    if (nextX + 0.55 > c.minX && nextX - 0.55 < c.maxX && playerState.pos.z + 0.55 > c.minZ && playerState.pos.z - 0.55 < c.maxZ) {
-                        nextX = playerState.pos.x;
-                    }
-                    if (nextX + 0.55 > c.minX && nextX - 0.55 < c.maxX && nextZ + 0.55 > c.minZ && nextZ - 0.55 < c.maxZ) {
-                        nextZ = playerState.pos.z;
-                    }
-                }
-            }
-
-            playerState.pos.x = nextX;
-            playerState.pos.z = nextZ;
-
-            // Integrasi Y & pendaratan
-            playerState.pos.y += playerState.vel.y * dt;
-            const groundY = getGroundHeightAt(playerState.pos.x, playerState.pos.z);
-            if (playerState.pos.y <= groundY) {
-                playerState.pos.y = groundY;
-                playerState.vel.y = 0;
-                playerState.onGround = true;
-            } else {
-                playerState.onGround = false;
-            }
-
-            // Sinkronisasi transformasi mesh karakter
-            playerGroup.position.copy(playerState.pos);
-            playerGroup.rotation.y = playerState.facingAngle;
-
-            // Animasi ayunan tangan & kaki
-            const swing = isMoving ? Math.sin(playerState.walkCycle) * 0.65 : 0;
-            playerParts.leftArm.rotation.x = swing;
-            playerParts.rightArm.rotation.x = -swing;
-            playerParts.leftLeg.rotation.x = -swing;
-            playerParts.rightLeg.rotation.x = swing;
-
-            // Kedip saat invulnerable
-            if (invulnerableTimer > 0) {
-                playerGroup.visible = Math.floor(invulnerableTimer * 16) % 2 === 0;
-            } else {
-                playerGroup.visible = true;
-            }
-
-            // Update bayangan & panah kompas
-            playerShadow.position.set(playerState.pos.x, groundY + 0.04, playerState.pos.z);
-            const activePhase = CAPSTONE_PHASES[currentPhaseIdx];
-            if (activePhase && playerPointer) {
-                const dx = activePhase.zonePos.x - playerState.pos.x;
-                const dz = activePhase.zonePos.z - playerState.pos.z;
-                const worldAngle = Math.atan2(dx, dz);
-                playerPointer.rotation.z = -(worldAngle - playerState.facingAngle);
-            }
-        }
-
-        function spawnBurst(pos, colorHex) {
-            for (let i = 0; i < 12; i++) {
-                const p = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.18, 0.18, 0.18),
-                    new THREE.MeshBasicMaterial({ color: colorHex })
-                );
-                p.position.copy(pos);
-                const angle = Math.random() * Math.PI * 2;
-                const spd = 2.5 + Math.random() * 4.5;
-                scene.add(p);
-                burstParticles.push({
-                    mesh: p,
-                    vel: new THREE.Vector3(Math.cos(angle) * spd, 3 + Math.random() * 4, Math.sin(angle) * spd),
-                    life: 0.55
-                });
-            }
-        }
-
-        function showFloatingToast(text, bgHex = '#2563eb') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const el = document.createElement('div');
-            el.className = 'toast-popup fixed left-1/2 top-24 px-4 py-2 rounded-2xl text-white font-extrabold text-xs sm:text-sm shadow-xl border border-white/25';
-            el.style.backgroundColor = bgHex;
-            el.textContent = text;
-            container.appendChild(el);
-            setTimeout(() => {
-                if (el.parentNode) el.parentNode.removeChild(el);
-            }, 1500);
-        }
-
-        function updateWorldEntities(dt, elapsed) {
-            // Animasi beacon zona
-            if (beaconRing) {
-                beaconRing.rotation.z += dt * 1.4;
-                const s = 1 + Math.sin(elapsed * 3.5) * 0.08;
-                beaconRing.scale.set(s, s, 1);
-            }
-
-            // Item koleksi fase
-            for (let i = 0; i < dynamicEntities.length; i++) {
-                const item = dynamicEntities[i];
-                if (item.collected) continue;
-                item.mesh.rotation.y += dt * 2.2;
-                item.mesh.position.y = item.baseY + Math.sin(elapsed * 3 + i) * 0.22;
-
-                if (!item.isStaticHub && gameState === 'PLAYING') {
-                    const dist = Math.hypot(
-                        playerState.pos.x - item.mesh.position.x,
-                        playerState.pos.z - item.mesh.position.z
-                    );
-                    const dy = Math.abs((playerState.pos.y + 1.1) - item.mesh.position.y);
-                    if (dist < 1.35 && dy < 1.8) {
-                        item.collected = true;
-                        item.mesh.visible = false;
-                        sound.playCollect();
-                        spawnBurst(item.mesh.position, CAPSTONE_PHASES[currentPhaseIdx].beaconHex);
-
-                        phaseCollected++;
-                        score += 100;
-                        updateHUD();
-                        showFloatingToast('+100 Poin Artefak Fase!', '#0284c7');
-
-                        const targetCount = CAPSTONE_PHASES[currentPhaseIdx].target;
-                        if (phaseCollected >= targetCount) {
-                            triggerPhaseCaseQuiz(currentPhaseIdx);
-                        }
-                    }
-                }
-            }
-
-            // Power-up pickups
-            powerUps.forEach((p, idx) => {
-                if (!p.active) return;
-                p.mesh.rotation.y += dt * 2.5;
-                p.mesh.position.y = p.baseY + Math.sin(elapsed * 3.2 + idx) * 0.18;
-
-                if (gameState === 'PLAYING') {
-                    const dist = Math.hypot(playerState.pos.x - p.mesh.position.x, playerState.pos.z - p.mesh.position.z);
-                    if (dist < 1.3) {
-                        p.active = false;
-                        p.mesh.visible = false;
-                        sound.playPowerUp();
-                        spawnBurst(p.mesh.position, p.kind === 'coffee' ? 0x10b981 : 0x06b6d4);
-                        if (p.kind === 'coffee') {
-                            buffSpeedTimer = 12;
-                            showFloatingToast('☕ Kopi Fokus Aktif (12 Detik)!', '#10b981');
-                        } else {
-                            hasShield = true;
-                            showFloatingToast('🛡️ Unit Test Shield Aktif!', '#06b6d4');
-                        }
-                        updateHUD();
-                    }
-                }
-            });
-
-            // Hazards (Bug Drones & Scope Creep Spinners)
-            hazards.forEach(h => {
-                if (h.kind === 'bug') {
-                    const targetX = h.dir === 1 ? h.bx : h.ax;
-                    const targetZ = h.dir === 1 ? h.bz : h.az;
-                    const dx = targetX - h.mesh.position.x;
-                    const dz = targetZ - h.mesh.position.z;
-                    const dist = Math.hypot(dx, dz);
-                    if (dist < 0.3) {
-                        h.dir *= -1;
-                    } else {
-                        h.mesh.position.x += (dx / dist) * h.speed * dt;
-                        h.mesh.position.z += (dz / dist) * h.speed * dt;
-                    }
-                    h.mesh.rotation.y += dt * 4;
-
-                    if (gameState === 'PLAYING' && invulnerableTimer <= 0) {
-                        const hitDist = Math.hypot(playerState.pos.x - h.mesh.position.x, playerState.pos.z - h.mesh.position.z);
-                        if (hitDist < 1.15 && Math.abs(playerState.pos.y - 0.5) < 1.3) {
-                            handleHazardCollision('Terkena Bug Drone!');
-                        }
-                    }
-                } else if (h.kind === 'spinner') {
-                    h.mesh.rotation.y += dt * 2.4;
-                    if (gameState === 'PLAYING' && invulnerableTimer <= 0) {
-                        const angle = h.mesh.rotation.y;
-                        const cosA = Math.cos(angle);
-                        const sinA = Math.sin(angle);
-                        const relX = playerState.pos.x - h.x;
-                        const relZ = playerState.pos.z - h.z;
-                        const localX = relX * cosA - relZ * sinA;
-                        const localZ = relX * sinA + relZ * cosA;
-                        if (Math.abs(localX) < 2.65 && Math.abs(localZ) < 0.7 && playerState.pos.y < 1.4) {
-                            handleHazardCollision('Terkena Scope Creep!');
-                        }
-                    }
-                }
-            });
-
-            // Partikel ledakan mini
-            for (let i = burstParticles.length - 1; i >= 0; i--) {
-                const bp = burstParticles[i];
-                bp.life -= dt;
-                bp.vel.y -= 14 * dt;
-                bp.mesh.position.addScaledVector(bp.vel, dt);
-                bp.mesh.scale.setScalar(Math.max(0.01, bp.life * 1.8));
-                if (bp.life <= 0) {
-                    scene.remove(bp.mesh);
-                    burstParticles.splice(i, 1);
-                }
-            }
-
-            // Partikel ambient
-            if (ambientParticles) {
-                ambientParticles.rotation.y += dt * 0.04;
-            }
-        }
-
-        function handleHazardCollision(label) {
-            if (hasShield) {
-                hasShield = false;
-                invulnerableTimer = 1.6;
-                sound.playPowerUp();
-                showFloatingToast('🛡️ Unit Test Shield Menahan Bug!', '#06b6d4');
-                updateHUD();
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400 font-semibold">Belum ada data evaluasi mahasiswa yang tersimpan.</td></tr>';
                 return;
             }
-            sound.playHit();
-            integrity = Math.max(0, integrity - 1);
-            invulnerableTimer = 1.8;
-            spawnBurst(playerState.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xef4444);
-            showFloatingToast(`⚠️ ${label} (-1 Integritas)`, '#ef4444');
-            updateHUD();
 
-            if (integrity <= 0) {
-                finishSimulation(false);
-            }
-        }
-
-        function updateCamera() {
-            const camDist = 13.5;
-            const camHeight = 8.2;
-            const targetPos = new THREE.Vector3(
-                playerState.pos.x + Math.sin(cameraYaw) * camDist,
-                playerState.pos.y + camHeight,
-                playerState.pos.z + Math.cos(cameraYaw) * camDist
-            );
-            camera.position.lerp(targetPos, 0.12);
-            camera.lookAt(playerState.pos.x, playerState.pos.y + 1.5, playerState.pos.z);
+            tbody.innerHTML = records.map((r, i) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-mono-tech text-slate-500">${i + 1}</td>
+                    <td class="py-2.5 px-3 font-mono-tech text-slate-700 whitespace-nowrap">${r.timestamp}</td>
+                    <td class="py-2.5 px-3 font-mono-tech font-bold text-indigo-700">${r.nim}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-900">${r.nama}</td>
+                    <td class="py-2.5 px-3 text-slate-600 max-w-[220px] truncate" title="${r.paketNo}: ${r.paketJudul}">${r.paketNo}: ${r.paketJudul}</td>
+                    <td class="py-2.5 px-3 text-right font-mono-tech font-extrabold text-slate-900">${r.skor}</td>
+                    <td class="py-2.5 px-3 text-center font-mono-tech font-bold text-emerald-700">${r.benar}</td>
+                    <td class="py-2.5 px-3 text-center font-mono-tech">${r.durasi}</td>
+                    <td class="py-2.5 px-3 text-center font-extrabold text-blue-700">${r.grade}</td>
+                    <td class="py-2.5 px-3 text-center">${r.syncedToSheet ? '✅' : '⏳'}</td>
+                </tr>
+            `).join('');
         }
 
         function animate() {
             requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera || !clock) return;
+
+            syncRendererSize();
             const dt = Math.min(clock.getDelta(), 0.05);
             const elapsed = clock.getElapsedTime();
 
             if (gameState === 'PLAYING') {
-                if (buffSpeedTimer > 0) buffSpeedTimer = Math.max(0, buffSpeedTimer - dt);
-                if (invulnerableTimer > 0) invulnerableTimer = Math.max(0, invulnerableTimer - dt);
-
+                timeRemaining -= dt;
                 timerAccumulator += dt;
-                if (timerAccumulator >= 1) {
-                    timerAccumulator -= 1;
-                    timeRemaining -= 1;
-                    if (timeRemaining <= 0) {
-                        timeRemaining = 0;
-                        updateHUD();
-                        finishSimulation(false);
-                    } else {
-                        updateHUD();
-                    }
+                if (timerAccumulator >= 0.25) {
+                    timerAccumulator = 0;
+                    updateHUD();
                 }
 
-                updatePlayer(dt);
+                if (timeRemaining <= 0) {
+                    timeRemaining = 0;
+                    updateHUD();
+                    finishSimulation(false, 'Waktu Maksimal 5 Menit Habis');
+                } else {
+                    updatePlayer(dt, elapsed);
+                    updateEntities(dt, elapsed);
+                    updateCamera();
+                }
             } else if (gameState === 'MENU') {
-                cameraYaw += dt * 0.22;
-                camera.position.set(Math.sin(cameraYaw) * 34, 18, Math.cos(cameraYaw) * 34);
-                camera.lookAt(0, 1.5, 0);
+                // Kamera orbit perlahan mengelilingi arena saat di layar registrasi awal
+                const orbitAng = elapsed * 0.16;
+                camera.position.set(Math.sin(orbitAng) * 34, 18, Math.cos(orbitAng) * 34);
+                camera.lookAt(0, 1.5, -4);
             }
 
-            updateWorldEntities(dt, elapsed);
-            if (gameState !== 'MENU') {
-                updateCamera();
-            }
             renderer.render(scene, camera);
         }
 
         // ----------------------------------------------------------------------------
-        // 9. EVENT LISTENER UI, VALIDASI FORM NIM, RIWAYAT & EKSPOR
+        // 9. EVENT LISTENER UI, KEYBOARD LAPTOP & GESTUR SENTUH HP
         // ----------------------------------------------------------------------------
         function setupControlsAndUI() {
-            // Resize responsif
-            window.addEventListener('resize', () => {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
+            // Resize & perubahan orientasi layar HP (Portrait <-> Landscape)
+            window.addEventListener('resize', syncRendererSize);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    lastRenderW = 0;
+                    lastRenderH = 0;
+                    syncRendererSize();
+                }, 150);
             });
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', syncRendererSize);
+            }
 
             // Live preview paket studi kasus saat NIM diketik
             const inputNim = document.getElementById('input-nim');
@@ -3227,12 +3337,12 @@
                 document.getElementById('error-nama').classList.add('hidden');
             });
 
-            // Toggle info sistem paket NIM
+            // Toggle Info Sistem Paket NIM
             document.getElementById('btn-toggle-nim-info').addEventListener('click', () => {
                 document.getElementById('nim-info-box').classList.toggle('hidden');
             });
 
-            // Tombol Mulai Simulasi (validasi NIM & Nama)
+            // Validasi & Mulai Game
             document.getElementById('btn-start-game').addEventListener('click', () => {
                 const nimVal = inputNim.value.trim();
                 const namaVal = inputNama.value.trim();
@@ -3248,319 +3358,302 @@
                 }
                 if (!valid) return;
 
-                startNewSession(nimVal, namaVal);
+                currentStudent = {
+                    nim: nimVal.toUpperCase(),
+                    nama: namaVal,
+                    packageIndex: computePackageIndexFromNIM(nimVal)
+                };
+                startNewSimulation();
             });
 
-            // Tombol Lanjutkan Setelah Kuis Studi Kasus
-            document.getElementById('btn-continue-after-quiz').addEventListener('click', advanceAfterQuiz);
+            // Tombol Lanjutkan Setelah Menjawab Soal Kuis
+            document.getElementById('btn-continue-after-quiz').addEventListener('click', () => {
+                if (currentPhaseQuestionIdx < 4) {
+                    currentPhaseQuestionIdx++;
+                    renderCurrentQuestion();
+                } else {
+                    document.getElementById('decision-modal').classList.add('hidden');
+                    if (currentPhaseIdx < CAPSTONE_PHASES.length - 1) {
+                        currentPhaseIdx++;
+                        phaseCollected = 0;
+                        spawnPhaseCollectibles(currentPhaseIdx);
+                        gameState = 'PLAYING';
+                        updateHUD();
+                        showFloatingToast(`Fase ${currentPhaseIdx + 1}: ${CAPSTONE_PHASES[currentPhaseIdx].title}`, '#2563eb');
+                    } else {
+                        finishSimulation(true);
+                    }
+                }
+            });
 
-            // Tombol Main Lagi / Ganti Mahasiswa
+            // Tombol Mulai Ulang / Ganti Mahasiswa
             document.getElementById('btn-play-again').addEventListener('click', () => {
                 document.getElementById('end-screen').classList.add('hidden');
+                document.getElementById('hud-top').classList.add('hidden');
+                document.getElementById('touch-controls').classList.add('hidden');
                 document.getElementById('start-screen').classList.remove('hidden');
                 gameState = 'MENU';
-                updateHistoryBadge();
             });
 
-            // Tombol Reset Posisi Karakter & Mute
+            // Tombol Reset Posisi & Mute
             document.getElementById('btn-reset-pos').addEventListener('click', () => {
-                if (gameState !== 'PLAYING') return;
-                playerState.pos.set(0, 0, 26);
-                playerState.vel.set(0, 0, 0);
-                showFloatingToast('Posisi karakter direset ke Plaza Utama', '#3b82f6');
+                if (gameState === 'PLAYING') resetPlayerPosition();
             });
 
             document.getElementById('btn-mute').addEventListener('click', (e) => {
+                sound.init();
                 const isMuted = sound.toggleMute();
                 e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
             });
 
-            // Keyboard Controls + Admin Shortcut Ctrl+Shift+G
+            // Kontrol Keyboard Laptop
             window.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.shiftKey && e.code === 'KeyG') {
+                // Pintasan Admin Tersembunyi: Ctrl + Shift + G untuk konfigurasi webhook Google Sheet
+                if (e.ctrlKey && e.shiftKey && (e.key === 'G' || e.key === 'g')) {
                     e.preventDefault();
-                    openGSheetSetup();
+                    const modal = document.getElementById('gsheet-setup-modal');
+                    document.getElementById('input-gsheet-webhook').value = getGSheetWebhookUrl();
+                    modal.classList.remove('hidden');
                     return;
                 }
-                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-                    if (gameState === 'PLAYING') e.preventDefault();
+
+                if (gameState !== 'PLAYING') return;
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') inputState.forward = true;
+                if (k === 's' || e.key === 'ArrowDown') inputState.backward = true;
+                if (k === 'a' || e.key === 'ArrowLeft') inputState.left = true;
+                if (k === 'd' || e.key === 'ArrowRight') inputState.right = true;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    inputState.jumpPressed = true;
                 }
-                if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = true;
-                if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = true;
-                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
-                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
-                if (e.code === 'Space' && gameState === 'PLAYING' && playerState.onGround) {
-                    playerState.vel.y = 11.8;
-                    playerState.onGround = false;
-                    sound.playJump();
-                }
-                if (e.code === 'KeyR' && gameState === 'PLAYING') {
-                    playerState.pos.set(0, 0, 26);
-                    playerState.vel.set(0, 0, 0);
-                    showFloatingToast('Posisi direset ke Plaza Utama', '#3b82f6');
-                }
+                if (k === 'r') resetPlayerPosition();
             });
 
             window.addEventListener('keyup', (e) => {
-                if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = false;
-                if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
-                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
-                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') inputState.forward = false;
+                if (k === 's' || e.key === 'ArrowDown') inputState.backward = false;
+                if (k === 'a' || e.key === 'ArrowLeft') inputState.left = false;
+                if (k === 'd' || e.key === 'ArrowRight') inputState.right = false;
             });
 
-            // Orbit Kamera dengan Drag Mouse pada Canvas
+            // Kontrol D-Pad & Tombol Lompat (Mendukung Mouse Laptop & Multi-Touch HP)
+            const bindDirectionButton = (btnId, prop) => {
+                const btn = document.getElementById(btnId);
+                if (!btn) return;
+                const setActive = (val) => {
+                    inputState[prop] = val;
+                    btn.classList.toggle('active', val);
+                };
+                btn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    sound.init();
+                    setActive(true);
+                }, { passive: false });
+                btn.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    setActive(false);
+                }, { passive: false });
+                btn.addEventListener('touchcancel', () => setActive(false));
+                btn.addEventListener('mousedown', () => {
+                    sound.init();
+                    setActive(true);
+                });
+                btn.addEventListener('mouseup', () => setActive(false));
+                btn.addEventListener('mouseleave', () => setActive(false));
+            };
+
+            bindDirectionButton('btn-up', 'forward');
+            bindDirectionButton('btn-down', 'backward');
+            bindDirectionButton('btn-left', 'left');
+            bindDirectionButton('btn-right', 'right');
+
+            const jumpBtn = document.getElementById('btn-jump');
+            if (jumpBtn) {
+                jumpBtn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    sound.init();
+                    inputState.jumpPressed = true;
+                    jumpBtn.classList.add('active');
+                }, { passive: false });
+                jumpBtn.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    jumpBtn.classList.remove('active');
+                }, { passive: false });
+                jumpBtn.addEventListener('touchcancel', () => jumpBtn.classList.remove('active'));
+                jumpBtn.addEventListener('mousedown', () => {
+                    sound.init();
+                    inputState.jumpPressed = true;
+                    jumpBtn.classList.add('active');
+                });
+                jumpBtn.addEventListener('mouseup', () => jumpBtn.classList.remove('active'));
+                jumpBtn.addEventListener('mouseleave', () => jumpBtn.classList.remove('active'));
+            }
+
+            // Orbit Kamera via Mouse Drag (Laptop) & Touch Drag pada Canvas (HP)
             const canvas = document.getElementById('game-canvas');
             canvas.addEventListener('mousedown', (e) => {
+                if (gameState !== 'PLAYING') return;
                 isDraggingCamera = true;
-                lastPointerX = e.clientX;
-                lastPointerY = e.clientY;
+                prevPointerX = e.clientX;
+                prevPointerY = e.clientY;
             });
+
             window.addEventListener('mousemove', (e) => {
                 if (!isDraggingCamera || gameState !== 'PLAYING') return;
-                const dx = e.clientX - lastPointerX;
-                lastPointerX = e.clientX;
+                const dx = e.clientX - prevPointerX;
+                const dy = e.clientY - prevPointerY;
+                prevPointerX = e.clientX;
+                prevPointerY = e.clientY;
                 cameraYaw -= dx * 0.0065;
+                cameraPitch = Math.max(0.18, Math.min(1.05, cameraPitch + dy * 0.005));
             });
+
             window.addEventListener('mouseup', () => {
                 isDraggingCamera = false;
             });
 
-            // Kontrol Virtual D-Pad & Tombol Lompat (Touch & Mouse)
-            const bindHoldButton = (id, keyProp) => {
-                const btn = document.getElementById(id);
-                if (!btn) return;
-                const startHold = (ev) => {
-                    ev.preventDefault();
-                    keys[keyProp] = true;
-                    btn.classList.add('active');
-                };
-                const endHold = (ev) => {
-                    ev.preventDefault();
-                    keys[keyProp] = false;
-                    btn.classList.remove('active');
-                };
-                btn.addEventListener('mousedown', startHold);
-                btn.addEventListener('mouseup', endHold);
-                btn.addEventListener('mouseleave', endHold);
-                btn.addEventListener('touchstart', startHold, { passive: false });
-                btn.addEventListener('touchend', endHold, { passive: false });
-            };
-            bindHoldButton('btn-up', 'up');
-            bindHoldButton('btn-down', 'down');
-            bindHoldButton('btn-left', 'left');
-            bindHoldButton('btn-right', 'right');
+            canvas.addEventListener('wheel', (e) => {
+                if (gameState !== 'PLAYING') return;
+                cameraDistance = Math.max(9.5, Math.min(26, cameraDistance + e.deltaY * 0.01));
+            }, { passive: true });
 
-            const jumpBtn = document.getElementById('btn-jump');
-            if (jumpBtn) {
-                const doJump = (ev) => {
-                    ev.preventDefault();
-                    if (gameState === 'PLAYING' && playerState.onGround) {
-                        playerState.vel.y = 11.8;
-                        playerState.onGround = false;
-                        sound.playJump();
+            canvas.addEventListener('touchstart', (e) => {
+                if (gameState !== 'PLAYING') return;
+                if (activeCameraTouchId === null && e.changedTouches.length > 0) {
+                    const t = e.changedTouches[0];
+                    activeCameraTouchId = t.identifier;
+                    prevPointerX = t.clientX;
+                    prevPointerY = t.clientY;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (gameState !== 'PLAYING' || activeCameraTouchId === null) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.identifier === activeCameraTouchId) {
+                        const dx = t.clientX - prevPointerX;
+                        const dy = t.clientY - prevPointerY;
+                        prevPointerX = t.clientX;
+                        prevPointerY = t.clientY;
+                        cameraYaw -= dx * 0.0075;
+                        cameraPitch = Math.max(0.18, Math.min(1.05, cameraPitch + dy * 0.0055));
+                        break;
                     }
-                };
-                jumpBtn.addEventListener('mousedown', doJump);
-                jumpBtn.addEventListener('touchstart', doJump, { passive: false });
-            }
+                }
+            }, { passive: true });
 
-            // Modal Riwayat & Rekap Nilai
-            const openHistoryModal = () => {
+            const releaseCameraTouch = (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === activeCameraTouchId) {
+                        activeCameraTouchId = null;
+                        break;
+                    }
+                }
+            };
+            canvas.addEventListener('touchend', releaseCameraTouch, { passive: true });
+            canvas.addEventListener('touchcancel', releaseCameraTouch, { passive: true });
+
+            // Event Listener Modal Riwayat & Konfigurasi Admin
+            document.getElementById('btn-open-history-start').addEventListener('click', () => {
                 renderHistoryTable();
                 document.getElementById('history-modal').classList.remove('hidden');
-            };
-            document.getElementById('btn-open-history-start').addEventListener('click', openHistoryModal);
+            });
+
             document.getElementById('btn-close-history').addEventListener('click', () => {
                 document.getElementById('history-modal').classList.add('hidden');
-                clearConfirmArmed = false;
-                document.getElementById('btn-clear-history').innerHTML = '<span>🗑️ Hapus Riwayat</span>';
             });
 
-            // Ekspor Semua ke CSV
+            document.getElementById('btn-sync-all-gsheet').addEventListener('click', async () => {
+                await autoSyncPendingRecords();
+                renderHistoryTable();
+                showFloatingToast('Sinkronisasi ke Google Sheet selesai!', '#10b981');
+            });
+
             document.getElementById('btn-export-all-csv').addEventListener('click', () => {
                 const records = loadSavedRecords();
-                if (records.length === 0) {
-                    showFloatingToast('Belum ada data nilai tersimpan!', '#f59e0b');
-                    return;
-                }
-                const header = 'No,Tanggal & Waktu (WIB),NIM,Nama Lengkap,Nomor Paket,Judul Paket Studi Kasus,Skor Total,Jawaban Benar,Durasi,Nilai Angka,Grade,Status';
-                const rows = records.map((r, i) =>
-                    `${i + 1},"${r.timestamp}","${r.nim}","${r.nama.replace(/"/g, '""')}",${r.paketNo},"${r.paketJudul.replace(/"/g, '""')}",${r.skor},"${r.benar}","${r.durasi}",${r.nilaiAngka},"${r.grade}","${r.status}"`
-                );
-                triggerTextDownload(`Rekap_Nilai_Capstone_${Date.now()}.csv`, `${header}\n${rows.join('\n')}`, 'text/csv;charset=utf-8');
+                if (records.length === 0) return;
+                const header = 'Tanggal & Waktu (WIB),NIM,Nama Lengkap,Nomor Paket,Judul Paket Studi Kasus,Skor Total,Jawaban Benar,Durasi,Nilai Angka,Grade,Status Kelulusan\n';
+                const rows = records.map(r =>
+                    `"${r.timestamp}","${r.nim}","${r.nama}","${r.paketNo}","${r.paketJudul.replace(/"/g, '""')}",${r.skor},"${r.benar}","${r.durasi}",${r.nilaiAngka},"${r.grade}","${r.status.replace(/"/g, '""')}"`
+                ).join('\n');
+                triggerTextDownload('Rekap_Evaluasi_Capstone_3D.csv', header + rows, 'text/csv;charset=utf-8;');
             });
 
-            // Kirim Semua Data ke Google Sheet
-            document.getElementById('btn-sync-all-gsheet').addEventListener('click', async () => {
-                const webhookUrl = getGSheetWebhookUrl();
-                if (!webhookUrl) {
-                    openGSheetSetup();
-                    return;
-                }
-                const records = loadSavedRecords();
-                if (records.length === 0) {
-                    showFloatingToast('Tidak ada data untuk dikirim.', '#f59e0b');
-                    return;
-                }
-                showFloatingToast(`Mengirim ${records.length} data ke Google Sheet...`, '#3b82f6');
-                for (let i = 0; i < records.length; i++) {
-                    await sendRecordToGoogleSheet(records[i], true);
-                }
-                renderHistoryTable();
-                showFloatingToast('Sinkronisasi ke Google Spreadsheet selesai!', '#10b981');
-            });
-
-            // Hapus Riwayat (2-langkah tanpa confirm() browser)
             document.getElementById('btn-clear-history').addEventListener('click', (e) => {
-                const btn = e.currentTarget;
                 if (!clearConfirmArmed) {
                     clearConfirmArmed = true;
-                    btn.innerHTML = '<span>⚠️ Klik Lagi untuk Konfirmasi Hapus</span>';
+                    e.currentTarget.textContent = '⚠️ Klik Sekali Lagi untuk Hapus Semua';
                     setTimeout(() => {
                         clearConfirmArmed = false;
-                        btn.innerHTML = '<span>🗑️ Hapus Riwayat</span>';
-                    }, 4000);
-                } else {
-                    localStorage.removeItem(STORAGE_KEY);
-                    clearConfirmArmed = false;
-                    btn.innerHTML = '<span>🗑️ Hapus Riwayat</span>';
-                    updateHistoryBadge();
-                    renderHistoryTable();
-                    showFloatingToast('Seluruh riwayat lokal dihapus.', '#ef4444');
+                        e.currentTarget.textContent = '🗑️ Hapus Riwayat';
+                    }, 3500);
+                    return;
                 }
+                localStorage.removeItem(STORAGE_KEY);
+                clearConfirmArmed = false;
+                e.currentTarget.textContent = '🗑️ Hapus Riwayat';
+                updateHistoryBadge();
+                renderHistoryTable();
             });
 
-            // Tombol Google Sheet Setup & Salin Baris
-            const openGSheetSetup = () => {
-                const input = document.getElementById('input-gsheet-webhook');
-                const fb = document.getElementById('gsheet-setup-feedback');
-                const currentUrl = getGSheetWebhookUrl();
-                input.value = currentUrl;
-                fb.textContent = currentUrl
-                    ? 'Status: URL Webhook aktif & siap mengirim otomatis.'
-                    : 'Status: Belum ada URL webhook tersimpan.';
-                document.getElementById('gsheet-setup-modal').classList.remove('hidden');
-            };
-
-            document.getElementById('btn-open-gsheet-setup-start').addEventListener('click', openGSheetSetup);
-            document.getElementById('btn-open-gsheet-setup-end').addEventListener('click', openGSheetSetup);
             document.getElementById('btn-close-gsheet-setup').addEventListener('click', () => {
                 document.getElementById('gsheet-setup-modal').classList.add('hidden');
             });
 
             document.getElementById('btn-copy-apps-script').addEventListener('click', () => {
                 const code = document.getElementById('apps-script-code-box').value;
-                copyTextToClipboardFallback(code, 'Kode Google Apps Script disalin!');
+                copyTextToClipboardFallback(code, 'Kode Apps Script berhasil disalin!');
             });
 
             document.getElementById('btn-save-gsheet-webhook').addEventListener('click', () => {
-                const urlVal = document.getElementById('input-gsheet-webhook').value.trim();
-                saveGSheetWebhookUrl(urlVal);
+                const val = document.getElementById('input-gsheet-webhook').value.trim();
+                saveGSheetWebhookUrl(val);
                 updateGSheetStatusUI();
-                const fb = document.getElementById('gsheet-setup-feedback');
-                fb.textContent = urlVal
+                document.getElementById('gsheet-setup-feedback').textContent = val
                     ? '✅ URL Webhook berhasil disimpan!'
-                    : 'ℹ️ URL Webhook dikosongkan.';
-                showFloatingToast('Pengaturan Webhook Google Sheet disimpan!', '#10b981');
+                    : 'Status: URL Webhook dikosongkan.';
             });
 
             document.getElementById('btn-test-gsheet-webhook').addEventListener('click', async () => {
-                const urlVal = document.getElementById('input-gsheet-webhook').value.trim();
-                if (!urlVal) {
-                    document.getElementById('gsheet-setup-feedback').textContent = '⚠️ Tempelkan URL Web App (/exec) terlebih dahulu.';
-                    return;
-                }
-                saveGSheetWebhookUrl(urlVal);
-                updateGSheetStatusUI();
-                const testRecord = {
-                    id: `TEST_${Date.now()}`,
+                const val = document.getElementById('input-gsheet-webhook').value.trim();
+                if (val) saveGSheetWebhookUrl(val);
+                const sample = {
+                    id: `test_${Date.now()}`,
                     timestamp: formatIndonesianDateTime(new Date()),
-                    nim: '000000000',
-                    nama: 'UJI KONEKSI SISTEM',
-                    paketNo: 1,
-                    paketJudul: 'Tes Koneksi Google Spreadsheet',
+                    nim: '00000000',
+                    nama: 'Uji Koneksi Sistem',
+                    paketNo: 'Paket #1',
+                    paketJudul: CAPSTONE_CASE_PACKAGES[0].title,
                     skor: 1000,
-                    benar: '5/5',
-                    durasi: '01:30',
+                    benar: '25/25',
+                    durasi: '03:00',
                     nilaiAngka: 100,
-                    grade: 'A',
-                    status: 'Tes Berhasil'
+                    grade: 'A (100)',
+                    status: 'Uji Koneksi Berhasil'
                 };
-                await sendRecordToGoogleSheet(testRecord, false);
-                document.getElementById('gsheet-setup-feedback').textContent = '✅ Permintaan tes terkirim! Periksa baris baru di Google Spreadsheet Anda.';
-            });
-
-            document.getElementById('btn-retry-gsheet-send').addEventListener('click', () => {
-                if (latestCompletedRecord) {
-                    sendRecordToGoogleSheet(latestCompletedRecord, false);
-                }
-            });
-
-            document.getElementById('btn-copy-sheet-row').addEventListener('click', () => {
-                if (!latestCompletedRecord) return;
-                const r = latestCompletedRecord;
-                const tsvRow = [
-                    r.timestamp, r.nim, r.nama, r.paketNo, r.paketJudul,
-                    r.skor, r.benar, r.durasi, r.nilaiAngka, r.grade, r.status
-                ].join('\t');
-                copyTextToClipboardFallback(tsvRow, 'Baris data disalin! Tekan Ctrl+V di sel kosong Google Sheet.');
+                const ok = await sendRecordToGoogleSheet(sample, false);
+                document.getElementById('gsheet-setup-feedback').textContent = ok
+                    ? '✅ Baris tes berhasil dikirim ke Google Spreadsheet!'
+                    : '❌ Gagal mengirim baris tes. Pastikan URL Web App berakhiran /exec.';
             });
         }
 
-        function renderHistoryTable() {
-            const records = loadSavedRecords();
-            document.getElementById('history-total-text').textContent = records.length;
-            const tbody = document.getElementById('history-table-body');
-            if (records.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="10" class="py-8 px-4 text-center text-slate-400 font-semibold">
-                            Belum ada data hasil evaluasi mahasiswa yang tersimpan.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            tbody.innerHTML = records.map((r, idx) => `
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="py-2.5 px-3 font-mono-tech text-slate-500">${idx + 1}</td>
-                    <td class="py-2.5 px-3 font-mono-tech text-slate-700 whitespace-nowrap">${r.timestamp}</td>
-                    <td class="py-2.5 px-3 font-mono-tech font-bold text-indigo-700">${r.nim}</td>
-                    <td class="py-2.5 px-3 font-bold text-slate-900">${r.nama}</td>
-                    <td class="py-2.5 px-3 text-slate-700">Paket #${r.paketNo}: ${r.paketJudul}</td>
-                    <td class="py-2.5 px-3 text-right font-mono-tech font-extrabold text-amber-600">${r.skor}</td>
-                    <td class="py-2.5 px-3 text-center font-mono-tech font-bold text-slate-800">${r.benar}</td>
-                    <td class="py-2.5 px-3 text-center font-mono-tech text-slate-600">${r.durasi}</td>
-                    <td class="py-2.5 px-3 text-center">
-                        <span class="px-2 py-0.5 rounded-md font-extrabold bg-emerald-100 text-emerald-800">${r.grade}</span>
-                    </td>
-                    <td class="py-2.5 px-3 text-center">
-                        ${r.syncedToSheet
-                            ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Terkirim</span>'
-                            : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Lokal</span>'}
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        // Otomatis sinkronkan data tertunda di latar belakang saat aplikasi dibuka
-        async function autoSyncPendingRecords() {
-            const webhookUrl = getGSheetWebhookUrl();
-            if (!webhookUrl) return;
-            const records = loadSavedRecords();
-            const unsynced = records.filter(r => !r.syncedToSheet);
-            for (let i = 0; i < unsynced.length; i++) {
-                await sendRecordToGoogleSheet(unsynced[i], true);
-            }
-        }
-
-        // Jalankan inisialisasi setelah seluruh halaman termuat
-        window.onload = function () {
+        function bootCapstoneApp() {
+            if (appBooted) return;
+            appBooted = true;
             initThree();
             animate();
             autoSyncPendingRecords();
-        };
+        }
+
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            setTimeout(bootCapstoneApp, 0);
+        }
+        window.addEventListener('DOMContentLoaded', bootCapstoneApp);
+        window.addEventListener('load', bootCapstoneApp);
     </script>
 </body>
 </html>
